@@ -26,7 +26,7 @@ export function CoachHint({ next, pull, dragging }: { next: boolean; pull: numbe
   return (
     <span
       aria-hidden
-      className={`pointer-events-none absolute left-4 z-10 inline-flex animate-fade items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-white bottom-[calc(max(13dvh,128px)+max(env(safe-area-inset-bottom),14px)+4px)] ${MATERIAL}`}
+      className={`pointer-events-none absolute left-4 z-10 inline-flex animate-fade lg:hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-white bottom-[calc(max(13dvh,128px)+max(env(safe-area-inset-bottom),14px)+4px)] ${MATERIAL}`}
       style={{ opacity: dragging ? 0.4 + pull * 0.6 : 1 }}
     >
       {next && !dragging && (

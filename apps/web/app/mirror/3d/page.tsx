@@ -3,42 +3,27 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Fact, LearnMore, Skel } from "@/components/kit";
-import { Button, ErrorNote, Screen, Sheet, TopBar } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
-import { useSession } from "@/lib/session";
-
-// Heavy canvases (camera capture, WebGL viewer, drape panel) load only when the step needs them.
-const TurnCapture = dynamic(() => import("@/components/twin3d-capture").then((m) => m.TurnCapture), { ssr: false, loading: () => <Skel className="h-[60dvh] w-full rounded-[32px]" /> });
-const Twin3dViewer = dynamic(() => import("@/components/twin3d-viewer").then((m) => m.Twin3dViewer), { ssr: false, loading: () => <Skel className="aspect-[3/4] w-full rounded-[32px]" /> });
-const TwinDrapePanel = dynamic(() => import("@/components/drape-spike").then((m) => m.TwinDrapePanel), { ssr: false, loading: () => <Skel className="h-40 w-full rounded-3xl" /> });
-import {
-  hexToRgb01,
-  POSES,
-  SKIN_SWATCHES,
-  type Avatar3dView,
-  type FitView,
-  type GarmentInfo,
-  type Pose,
-  type Turnaround,
-  type Twin3dState,
-  type WardrobeItem,
-} from "@/lib/twin3d";
-import { Icon } from "@/components/icons";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { BodyGuide, TWIN_HEADING, TWIN_LAYOUT, TWIN_STAGE } from "@/components/body-guide";
+import { CircleAsk } from "@/components/circle-ask";
 import { DetourLink } from "@/components/detour-link";
-
-type Step = "home" | "capture" | "persona";
-
-const CHECK_LABEL: Record<string, string> = {
-  frames: "Enough frames",
-  coverage: "Every side seen",
-  lighting: "Even light",
-  framing: "Head to feet",
-  single_subject: "Only you in frame",
-  rotation: "Turn detected",
-  skin: "Face visible",
-};
+import { HoldToBuy } from "@/components/hold-to-buy";
+import { OCCASIONS, occasionHref } from "@/lib/occasions";
+import { Icon, type IconName } from "@/components/icons";
+import { Fact, Skel } from "@/components/kit";
+import { LimitState } from "@/components/limit-state";
+import { TwinShelf } from "@/components/twin-shelf";
+import { flyTo, Making, TwinStage, type Arrival } from "@/components/twin-stage";
+import { LookPrice } from "@/components/region";
+import { Screen, TopBar } from "@/components/ui";
+import { GenderPicker } from "@/components/gender-picker";
+import { api, rwf } from "@/lib/api";
+import { useFlag } from "@/lib/flags";
+import { isRendering, untilMade, type Look, type TriedLook } from "@/lib/looks";
+import { withReturn } from "@/lib/nav";
+import { useSession } from "@/lib/session";
+import type { ShelfItem } from "@/lib/twin3d";
+import { useLocalImages } from "@/lib/use-local-images";
 
 export default function Twin3dPage() {
   return (
@@ -48,549 +33,414 @@ export default function Twin3dPage() {
   );
 }
 
-/** 3D twin (E33) + 3D try-on (E34): consent → turn capture / persona / measurements → avatar → dress, spin, pose. */
+/** MyTwin: the shopper's own photo, dressed in place. A flat picture on purpose; the address keeps its old name. */
 function Twin3d() {
-  const { me, loading, t, locale } = useSession();
+  const { me, loading, t } = useSession();
   const router = useRouter();
-  const search = useSearchParams();
-  const wanted = search.get("variant");
-  const [state, setState] = useState<Twin3dState | null>(null);
-  const [step, setStep] = useState<Step>("home");
-  const [turnaround, setTurnaround] = useState<Turnaround | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [skinOpen, setSkinOpen] = useState(false);
-  const [adjustOpen, setAdjustOpen] = useState(false);
+  const wanted = useSearchParams().get("variant");
+  const here = `/mirror/3d${wanted ? `?variant=${wanted}` : ""}`;
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined); // undefined = still loading
+  const [error, setError] = useState<unknown>(null);
+  const keep = useLocalImages();
 
   useEffect(() => {
-    if (!loading && !me) router.replace(`/signin?next=${encodeURIComponent(`/mirror/3d${wanted ? `?variant=${wanted}` : ""}`)}`);
-  }, [loading, me, router, wanted]);
+    if (!loading && !me) router.replace(`/signin?next=${encodeURIComponent(here)}`);
+  }, [loading, me, router, here]);
 
-  const reload = useCallback(async () => setState(await api<Twin3dState>("/twin3d")), []);
-  useEffect(() => {
-    if (me) void reload().catch((e: Error) => setError(e.message));
-  }, [me, reload]);
-
-  // Poll while the avatar builds.
-  const avatar = state?.avatar ?? null;
-  useEffect(() => {
-    if (!avatar?.building) return;
-    const h = setTimeout(async () => {
-      const next = await api<Avatar3dView>(`/twin3d/avatar/${avatar.id}`).catch(() => null);
-      if (!next) return;
-      if (next.building) setState((s) => (s ? { ...s, avatar: next } : s));
-      else {
-        if (next.status === "READY") navigator.vibrate?.([10, 50, 10]);
-        await reload();
-      }
-    }, 700);
-    return () => clearTimeout(h);
-  }, [avatar, reload]);
-
-  const fail = (e: unknown) => {
-    setError((e as Error).message);
-    setBusy(false);
-  };
-
-  async function consent(granted: boolean) {
+  const id = me?.id;
+  const load = useCallback(async () => {
     setError(null);
     try {
-      setState(await api<Twin3dState>("/twin3d/consent", { method: "POST", json: { granted, locale } }));
+      const { twin } = await api<{ twin: { preview: string } | null }>("/twin");
+      setPhoto(twin ? await keep(twin.preview) : null);
     } catch (e) {
-      fail(e);
+      setError(e);
     }
-  }
+  }, [keep]);
+  useEffect(() => {
+    if (id) void load();
+  }, [id, load]);
 
-  async function startPersona(n: number) {
-    setError(null);
-    setBusy(true);
-    try {
-      setTurnaround(await api<Turnaround>(`/twin3d/personas/${n}/turnaround`));
-      setStep("persona");
-    } catch (e) {
-      fail(e);
-    }
-    setBusy(false);
-  }
-
-  const personaDone = useCallback(async () => {
-    if (!turnaround) return;
-    try {
-      const a = await api<Avatar3dView>("/twin3d/persona", { method: "POST", json: { persona: turnaround.persona, consent: true } });
-      setState((s) => (s ? { ...s, avatar: a } : s));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setStep("home");
-  }, [turnaround]);
-
-  const framesDone = useCallback(async (frames: Blob[], yaws: number[]) => {
-    const fd = new FormData();
-    frames.forEach((b, i) => fd.append("frames", b, `f${i}.jpg`));
-    fd.append("yaws", JSON.stringify(yaws));
-    fd.append("consent", "true");
-    setStep("home");
-    try {
-      const a = await api<Avatar3dView>("/twin3d/capture", { method: "POST", body: fd });
-      setState((s) => (s ? { ...s, avatar: a } : s));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, []);
-
-  async function fromMeasurements(hex: string) {
-    setSkinOpen(false);
-    try {
-      const a = await api<Avatar3dView>("/twin3d/measurements", { method: "POST", json: { skin: hexToRgb01(hex), consent: true } });
-      setState((s) => (s ? { ...s, avatar: a } : s));
-    } catch (e) {
-      fail(e);
-    }
-  }
-
-  if (step === "capture" || step === "persona") {
-    return (
-      <Screen>
-        <TopBar back="/mirror/3d" onBack={() => setStep("home")} title={t("twin3d.title")} />
-        <TurnCapture persona={step === "persona" ? turnaround : null} onFrames={framesDone} onPersonaDone={personaDone} onCancel={() => setStep("home")} />
-      </Screen>
-    );
-  }
-
-  const ready = avatar?.status === "READY" ? avatar : state?.ready ?? null;
   return (
     <Screen>
       <TopBar back="/mirror" title={t("twin3d.title")} />
-      {!state ? (
-        <main className="px-4"><div className="skeleton h-[60dvh] rounded-[32px]" /></main>
-      ) : !state.consent ? (
-        <ConsentIntro onConsent={() => consent(true)} error={error} />
-      ) : avatar?.building ? (
-        <Building avatar={avatar} />
-      ) : ready ? (
-        <Viewer
-          state={state}
-          avatar={ready}
-          wanted={wanted}
-          rejected={avatar && avatar.id !== ready.id ? avatar : null}
-          onAdjust={() => setAdjustOpen(true)}
-          onRebuild={async () => {
-            await api("/twin3d", { method: "DELETE" });
-            await reload();
-          }}
-        />
+      {error ? (
+        <main className="mx-auto max-w-md px-4 pt-8"><LimitState error={error} onRetry={load} /></main>
+      ) : photo === undefined ? (
+        <main className={TWIN_LAYOUT}><Skel className={`${TWIN_STAGE} rounded-[28px]`} /></main>
+      ) : photo ? (
+        <Fitting photo={photo} wanted={wanted} keep={keep} />
       ) : (
-        <Start
-          state={state}
-          last={avatar}
-          busy={busy}
-          error={error}
-          onCamera={() => setStep("capture")}
-          onPersona={startPersona}
-          onMeasurements={() => setSkinOpen(true)}
-          onWithdraw={() => consent(false)}
-        />
-      )}
-
-      <Sheet open={skinOpen} onClose={() => setSkinOpen(false)}>
-        <fieldset>
-          <legend className="font-display text-xl font-black">Pick your skin tone</legend>
-          <p className="mt-2 flex flex-wrap gap-2">
-            <Fact icon="ruler">{state?.hasProfile ? "From your measurements" : state?.twinSize ? `Size ${state.twinSize} estimate` : "Size M · adjustable"}</Fact>
-            <Fact icon="lock">No photo used</Fact>
-          </p>
-          <div className="mt-4 grid grid-cols-5 gap-3">
-            {SKIN_SWATCHES.map((h, i) => (
-              <button key={h} onClick={() => fromMeasurements(h)} aria-label={`Skin tone ${i + 1} of 10`} className="aspect-square rounded-full border-2 border-white/25 transition hover:scale-105 focus-visible:scale-105" style={{ background: h }} />
-            ))}
+        <main className="mx-auto max-w-[760px] space-y-5 px-4 pb-12 md:px-6 lg:pt-6">
+          <h2 className={TWIN_HEADING}>{t("mirror.make")}</h2>
+          {/* Both ways, here: the tab is where people arrive, so it must not lead only to the camera. */}
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
+            <WayLink href={withReturn("/mirror?photo", here)} title={t("mirror.photo")} line={t("mirror.photoLine")}>
+              <span aria-hidden className="absolute inset-0 -z-10 bg-[#1c1714]" /><BodyGuide className="absolute inset-0 m-auto h-[82%]" />
+            </WayLink>
+            <WayLink href={withReturn("/mirror?design", here)} title={t("mirror.design")} line={t("mirror.designLine")}>
+              <img src={`/people/${me?.wears === "MEN" ? "m1" : "w1"}-base.webp`} alt="" className="absolute inset-x-0 bottom-[3%] mx-auto h-[92%] transition-transform duration-700 ease-[var(--ease-spring)] group-hover:scale-[1.04]" />
+            </WayLink>
           </div>
-        </fieldset>
-      </Sheet>
-      {ready && <AdjustSheet open={adjustOpen} onClose={() => setAdjustOpen(false)} avatar={ready} onBuilt={(a) => setState((s) => (s ? { ...s, avatar: a } : s))} />}
+          <ul className="flex flex-wrap justify-center gap-2">
+            <li><Fact icon="lock">{t("twin3d.encrypted")}</Fact></li>
+            <li><Fact icon="person">{t("twin3d.onlyYou")}</Fact></li>
+          </ul>
+        </main>
+      )}
     </Screen>
   );
 }
 
-function ConsentIntro({ onConsent, error }: { onConsent: () => void; error: string | null }) {
-  const { t } = useSession();
-  const [on, setOn] = useState(false);
+function WayLink({ href, title, line, children }: { href: string; title: string; line: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-[85dvh] flex-col justify-between gap-6 px-5 pb-8">
-      <div className="pt-4 text-center">
-        <Hero />
-        <h1 className="mt-4 font-display text-3xl font-black text-grad">{t("twin3d.title")}</h1>
-        <p className="mt-2 text-mut">Turn once. Spin, pose and dress it.</p>
-      </div>
-      <div className="space-y-3">
-        <div className="glass rounded-3xl p-4">
-          <ul aria-label="How your 3D twin is handled" className="flex flex-wrap gap-2">
-            <li><Fact icon="lock">Encrypted · only you</Fact></li>
-            <li><Fact icon="shield">Never shared with makers</Fact></li>
-            <li><Fact icon="cube">Stylised, not photo-real</Fact></li>
-            <li><Fact icon="refresh">Frames deleted after build</Fact></li>
-          </ul>
-          <LearnMore className="mt-2">
-            Separate from your photo twin, so it needs its own yes. The body is stylised from your measurements and skin tone; it is not a
-            photo-real likeness. It is encrypted, only you see it, and it is never shared with makers. Capture frames are deleted as soon as
-            your twin is built, and you can delete everything any time.
-            <span className="mt-2 block">{t("twin3d.consentBody")}</span>
-          </LearnMore>
-        </div>
-        <label className="glass flex cursor-pointer items-center gap-3 rounded-3xl p-4">
-          <span className="flex-1 text-sm font-bold">{t("twin3d.consentTitle")}</span>
-          <input type="checkbox" role="switch" checked={on} onChange={(e) => setOn(e.target.checked)} className="sr-only" aria-label="I consent to creating my private 3D twin" />
-          <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-[#0f8a5f]" : "bg-white/20"}`}>
-            <span className={`absolute top-0.5 size-6 rounded-full bg-[#fff] shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
-          </span>
-        </label>
-        <ErrorNote error={error} />
-        <Button className="w-full" disabled={!on} onClick={onConsent}>Continue</Button>
-      </div>
-    </main>
+    <Link href={href} className="press group overflow-hidden rounded-[26px] bg-fill shadow-e1 transition-shadow hover:shadow-e2">
+      <span className="studio-wall relative isolate block h-[44dvh] max-h-[460px] overflow-hidden text-[#fff]">{children}</span>
+      <span className="flex items-center justify-between gap-2 p-4">
+        <span className="min-w-0"><span className="block text-[17px] font-bold">{title}</span><span className="block text-sm text-mut">{line}</span></span>
+        <Icon name="chevron" className="size-5 shrink-0 text-gold transition-transform group-hover:translate-x-1" />
+      </span>
+    </Link>
   );
 }
 
-function Start({
-  state,
-  last,
-  busy,
-  error,
-  onCamera,
-  onPersona,
-  onMeasurements,
-  onWithdraw,
-}: {
-  state: Twin3dState;
-  last: Avatar3dView | null;
-  busy: boolean;
-  error: string | null;
-  onCamera: () => void;
-  onPersona: (n: number) => void;
-  onMeasurements: () => void;
-  onWithdraw: () => void;
-}) {
-  const failed = last && (last.status === "REJECTED" || last.status === "WITHHELD" || last.status === "FAILED");
-  return (
-    <main className="space-y-4 px-4 pb-10">
-      <div className="pt-2 text-center">
-        <Hero small />
-        <h1 className="mt-3 font-display text-2xl font-black">Make your 3D twin</h1>
-      </div>
-      {failed && (
-        <section className="glass rounded-3xl border-terra/40 p-4" role="alert">
-          <p className="font-semibold">{last.status === "REJECTED" ? "Let's try that turn again" : last.status === "WITHHELD" ? "That twin didn't pass our quality check" : "Something went wrong"}</p>
-          {last.checks && (
-            <ul className="mt-2 space-y-1 text-sm">
-              {Object.entries(last.checks.checks).map(([k, c]) => (
-                <li key={k} className="flex gap-2">
-                  <span className={c.pass ? "text-mint" : "text-terra"}>{c.pass ? "✓" : "✕"}</span>
-                  <span><b>{CHECK_LABEL[k] ?? k}</b>{!c.pass && <span className="text-mut"> · {c.note}</span>}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {last.error && <p className="mt-1 text-sm text-mut">{last.error}</p>}
-        </section>
-      )}
-      <ErrorNote error={error} />
-      <button onClick={onCamera} className="glass flex w-full items-center gap-4 rounded-3xl p-4 text-left transition active:scale-[.98]">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sky/20 text-sky" aria-hidden><Icon name="rotate" className="size-7" /></span>
-        <span>
-          <span className="block font-display text-lg font-black">Turn once in front of the camera</span>
-          <span className="block text-sm text-mut">~10 s · step back, turn slowly</span>
-        </span>
-      </button>
-      <button onClick={onMeasurements} className="glass flex w-full items-center gap-4 rounded-3xl p-4 text-left transition active:scale-[.98]">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold" aria-hidden><Icon name="ruler" className="size-7" /></span>
-        <span>
-          <span className="block font-display text-lg font-black">From my measurements</span>
-          <span className="block text-sm text-mut">No photos · {state.hasProfile ? "your measurements" : "your size"} + skin tone</span>
-        </span>
-      </button>
-      {state.personas > 0 && (
-        <section className="glass rounded-3xl p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold">Try with a synthetic person</p>
-            <Fact icon="shield">No real person</Fact>
-          </div>
-          <div className="mt-3 flex justify-between gap-2">
-            {Array.from({ length: state.personas }, (_, i) => i + 1).map((n) => (
-              <button key={n} disabled={busy} onClick={() => onPersona(n)} aria-label={`Persona ${n}`} className="grid size-12 place-items-center rounded-full border-2 border-white/20 font-display font-black transition active:scale-90 disabled:opacity-40" style={{ background: SKIN_SWATCHES[4 + n] }}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <button onClick={onWithdraw} className="min-h-11 w-full text-center text-sm text-mut underline">Withdraw 3D twin consent</button>
-    </main>
-  );
+interface Worn {
+  look: Look;
+  /** Full picture, held by the page; until it is fetched the small copy stands in. */
+  src?: string;
+  thumb: string;
 }
 
-function Building({ avatar }: { avatar: Avatar3dView }) {
-  const R = 44;
-  const C = 2 * Math.PI * R;
-  return (
-    <main className="flex min-h-[80dvh] flex-col items-center justify-center gap-6 px-6 text-center" role="status" aria-live="polite">
-      <div className="relative">
-        <Hero />
-        <div className="absolute -bottom-6 left-1/2 grid size-24 -translate-x-1/2 place-items-center">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-            <circle cx="50" cy="50" r={R} fill="rgba(11,10,15,.85)" stroke="rgba(255,255,255,.12)" strokeWidth="7" />
-            <circle cx="50" cy="50" r={R} fill="none" stroke="url(#g3d)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - avatar.progress / 100)} className="transition-[stroke-dashoffset] duration-500" />
-            <defs>
-              <linearGradient id="g3d" x1="0" x2="1">
-                <stop offset="0" stopColor="#e0703f" />
-                <stop offset="1" stopColor="#8b5cf6" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <span className="relative font-display text-xl font-black">{avatar.progress}%</span>
-        </div>
-      </div>
-      <div className="mt-6">
-        <p className="font-display text-2xl font-black text-grad">Building your 3D twin</p>
-        <p className="mt-1 text-sm text-mut">Proportions · skin tone · skeleton</p>
-      </div>
-    </main>
-  );
-}
+/** Garments being made at once; the rest of the shop stays free to browse. */
+const BringRow = dynamic(() => import("@/components/bring").then((m) => m.BringRow), { ssr: false });
+const LightTest = dynamic(() => import("@/components/light-test").then((m) => m.LightTest), { ssr: false });
+const SeeItMove = dynamic(() => import("@/components/see-it-move").then((m) => m.SeeItMove), { ssr: false });
+const FitXray = dynamic(() => import("@/components/fit-xray").then((m) => m.FitXray), { ssr: false });
+const AT_ONCE = 3;
+/** Newest looks kept at hand; the rest are one tap away. */
+const AT_HAND = 8;
 
-function Viewer({
-  state,
-  avatar,
-  wanted,
-  rejected,
-  onAdjust,
-  onRebuild,
-}: {
-  state: Twin3dState;
-  avatar: Avatar3dView;
-  wanted: string | null;
-  rejected: Avatar3dView | null;
-  onAdjust: () => void;
-  onRebuild: () => Promise<void>;
-}) {
-  const { t } = useSession();
-  const [pose, setPose] = useState<Pose>("Idle");
-  const [spin, setSpin] = useState(true);
-  const [wardrobe, setWardrobe] = useState<WardrobeItem[] | null>(null);
-  const [garment, setGarment] = useState<GarmentInfo | null>(null);
-  const [fit, setFit] = useState<FitView | null>(null);
-  const [dressing, setDressing] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState(false);
-  const started = useRef(false);
+function Fitting({ photo, wanted, keep }: { photo: string; wanted: string | null; keep: (src: string) => Promise<string> }) {
+  const { me, t } = useSession();
+  const arMirror = useFlag("ar.mirror_pilot");
+  const [rail, setRail] = useState<ShelfItem[] | null>(null);
+  const [looks, setLooks] = useState<Worn[] | null>(null); // everything tried on this photo, newest first; null = loading
+  const [making, setMaking] = useState<string[]>([]); // variants, in the order they were asked for
+  const [onNow, setOnNow] = useState<string | null>(null); // variant worn; null = own clothes
+  const [against, setAgainst] = useState<string | null | undefined>(undefined); // compare: variant, null = own clothes, undefined = off
+  const [by, setBy] = useState<Arrival>("next"); // how the next picture comes in
+  const [touring, setTouring] = useState(false); // the lookbook plays
+  const [ask, setAsk] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [usual, setUsual] = useState(90); // seconds a look takes, from the last one
+  const latest = useRef<string | null>(null); // only the last garment tapped puts itself on
+  const asked = useRef(new Set<string>());
+  const visit = useRef(0); // moves on when the page closes or the rail changes, so late looks are dropped
+  useEffect(() => () => void visit.current++, []);
 
-  useEffect(() => {
-    void api<WardrobeItem[]>("/twin3d/wardrobe").then(setWardrobe).catch(() => setWardrobe([]));
-  }, []);
+  const put = useCallback((w: Worn) => setLooks((l) => [w, ...(l ?? []).filter((x) => x.look.variant.id !== w.look.variant.id)]), []);
 
-  const dress = useCallback(async (variantId: string, size?: string) => {
-    setError(null);
-    setDressing("Dressing your twin…");
+  /** Wait for a look being made, then add it to the list; the last one asked for is put on. */
+  const follow = useCallback(async (variantId: string, begin: () => Promise<Look>) => {
+    if (asked.current.has(variantId) || asked.current.size >= AT_ONCE) return;
+    const mine = visit.current;
+    const live = () => visit.current === mine;
+    asked.current.add(variantId);
+    setMaking((m) => [...m, variantId]);
+    const started = Date.now();
     try {
-      const g = await api<GarmentInfo>(`/twin3d/garment/${variantId}`);
-      setGarment(g);
-      if (!g.supported) throw new Error("3D try-on isn't available for this piece yet.");
-      let f = await api<FitView>("/twin3d/fit", { method: "POST", json: { variantId, size } });
-      for (let i = 0; f.status === "QUEUED" && i < 120; i++) {
-        await new Promise((r) => setTimeout(r, 500));
-        f = await api<FitView>(`/twin3d/fit/${f.id}`);
+      let look = await begin();
+      const fresh = look.status === "QUEUED";
+      look = await untilMade(look, live);
+      if (!live()) return;
+      if (look.status !== "DELIVERED" || !look.image) throw new Error(`${look.product.title}: ${t(look.offline ? "looks.offline" : look.status === "WITHHELD" ? "looks.withheld" : "looks.failed")}`);
+      const src = await keep(look.image);
+      if (!live()) return;
+      if (fresh && asked.current.size === 1) setUsual(Math.max(5, Math.round((Date.now() - started) / 1000)));
+      put({ look, src, thumb: src });
+      if (latest.current === variantId) {
+        setTouring(false);
+        setAgainst(undefined);
+        setBy("reveal");
+        setOnNow(variantId);
+        navigator.vibrate?.(8);
       }
-      if (f.status !== "READY") throw new Error(f.error ?? "We couldn't dress your twin in this piece.");
-      setFit(f);
-      navigator.vibrate?.(8);
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : String(e));
-      setDressing(null);
+      if (live()) setError(e);
+    } finally {
+      if (live()) {
+        asked.current.delete(variantId);
+        setMaking((m) => m.filter((x) => x !== variantId));
+      }
     }
-  }, []);
+  }, [keep, put, t]);
 
+  const dress = useCallback((variantId: string) => {
+    if (asked.current.size >= AT_ONCE) return;
+    latest.current = variantId;
+    setError(null);
+    void follow(variantId, () => api<Look>("/looks/try", { method: "POST", json: { variantId } }));
+  }, [follow]);
+
+  const load = useCallback(async () => {
+    const mine = visit.current;
+    setRail(null);
+    void api<ShelfItem[]>("/twin3d/wardrobe").catch(() => []).then((r) => visit.current === mine && setRail(r));
+    const tried = await api<TriedLook[]>("/looks/tried").catch(() => []);
+    if (visit.current !== mine) return;
+    setLooks(tried.flatMap((l) => (l.thumb ? [{ look: l, thumb: l.thumb }] : [])));
+    // Left while something was being made: pick it up again, oldest first.
+    for (const l of tried.filter((x) => isRendering(x.status)).reverse()) void follow(l.variant.id, async () => l);
+  }, [follow]);
+  useEffect(() => void load(), [load]);
+
+  /** Fetch the full picture of a look from an earlier visit. Its link may have run out, so ask for a new one if needed. */
+  const sharpen = useCallback(async (w: Worn | null) => {
+    if (!w || w.src) return;
+    const mine = visit.current;
+    try {
+      const src = await keep(w.look.image!).catch(async () => keep((await api<Look>(`/looks/${w.look.id}`)).image!));
+      if (visit.current === mine) setLooks((l) => l && l.map((x) => (x.look.id === w.look.id ? { ...x, src, thumb: src } : x)));
+    } catch (e) {
+      if (visit.current === mine) setError(e);
+    }
+  }, [keep]);
+
+  const find = (id: string | null) => looks?.find((x) => x.look.variant.id === id) ?? null;
+  const order = [null, ...(looks ?? []).map((x) => x.look.variant.id)];
+  /** Wear something already made, or the shopper's own clothes (null). While comparing, the one it replaces goes left. */
+  const wear = (variantId: string | null, how?: Arrival) => {
+    latest.current = null;
+    setError(null);
+    setTouring(how === "tour");
+    if (variantId === onNow) return;
+    if (against !== undefined) setAgainst(onNow);
+    setBy(how ?? (order.indexOf(variantId) > order.indexOf(onNow) ? "next" : "back"));
+    setOnNow(variantId);
+    void sharpen(find(variantId));
+  };
+  const step = (n: 1 | -1, how: Arrival = n > 0 ? "next" : "back") => {
+    if (order.length > 1) wear(order[(order.indexOf(onNow) + n + order.length) % order.length], how);
+  };
+  const pick = (variantId: string, card?: HTMLElement) => {
+    if (find(variantId)) wear(variantId);
+    else dress(variantId);
+    if (!card) return;
+    flyTo(card, stage.current);
+    // On a phone the shelf can be below the twin: bring the twin back into view.
+    if ((stage.current?.getBoundingClientRect().top ?? 0) < 0) stage.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  // The lookbook: every look in turn, until it is stopped or something else is tapped.
+  const turn = useRef(step);
+  turn.current = step;
   useEffect(() => {
-    if (wanted && !started.current) {
-      started.current = true;
-      void dress(wanted);
-    }
-  }, [wanted, dress]);
+    if (!touring) return;
+    const id = setInterval(() => document.visibilityState === "visible" && turn.current(1, "tour"), 2800);
+    return () => clearInterval(id);
+  }, [touring]);
 
-  const src = fit?.glb ?? avatar.glb!;
-  const poster = fit?.poster ?? avatar.poster;
-  const alt = garment && fit ? `Your 3D twin wearing ${garment.title}, size ${fit.size}. ${t("twin3d.disclaimer")}` : "Your 3D twin, stylised from your measurements and skin tone";
+  // A link to one garment: put on the saved look if there is one, otherwise make it.
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wanted || !looks || opened.current === wanted) return;
+    opened.current = wanted;
+    pick(wanted);
+  });
+
+  const restart = () => {
+    visit.current++;
+    asked.current.clear();
+    latest.current = null;
+    setLooks(null);
+    setMaking([]);
+    setOnNow(null);
+    setAgainst(undefined);
+    setTouring(false);
+    setError(null);
+    void load();
+  };
+
+  const picture = (id: string | null) => {
+    const w = find(id);
+    return w ? { src: w.src ?? w.thumb, alt: `You in ${w.look.product.title}, ${w.look.variant.colourName}. AI preview` } : { src: photo, alt: "Your photo" };
+  };
+  const look = find(onNow)?.look;
+  const comparing = against !== undefined && against !== onNow;
+  const compare = () => {
+    setTouring(false);
+    const other = onNow ? null : looks![0].look.variant.id;
+    setAgainst(comparing ? undefined : other);
+    if (!comparing) void sharpen(find(other));
+  };
+  const all = looks ?? [];
+  // The worn look stays in view even when it is an old one.
+  const near = all.filter((x, i) => i < AT_HAND || x.look.variant.id === onNow);
+  const fresh = (rail ?? []).filter((w) => !find(w.variantId) && !making.includes(w.variantId));
+  const save = async () => {
+    const w = find(onNow)!;
+    navigator.vibrate?.(10);
+    setLooks((l) => l && l.map((x) => (x === w ? { ...x, look: { ...x.look, saved: !x.look.saved } } : x)));
+    const now = await api<Look>(`/looks/${w.look.id}/save`, { method: "POST" }).catch((e) => void setError(e));
+    setLooks((l) => l && l.map((x) => (x.look.id === w.look.id ? { ...x, look: { ...x.look, saved: now ? now.saved : w.look.saved } } : x)));
+  };
+  const share = async () => {
+    if (!look) return;
+    const url = `${window.location.origin}/m/${look.maker.handle}`;
+    const text = `"${look.product.title}" by ${look.maker.name} · ${rwf(look.product.priceRwf)}`;
+    if (navigator.share) await navigator.share({ title: look.product.title, text, url }).catch(() => {});
+    else window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener");
+  };
+  const tool = "press inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold backdrop-blur-sm transition-colors";
   return (
-    <main className="space-y-3 px-4 pb-28">
-      {rejected && rejected.status !== "READY" && (
-        <p className="glass rounded-2xl px-3 py-2 text-xs text-mut" role="status">Last rebuild {rejected.status.toLowerCase()} · showing current twin</p>
-      )}
-      <Twin3dViewer src={src} poster={poster} alt={alt} pose={pose} spin={spin} label={state.label} busy={dressing} onLoaded={() => setDressing(null)} />
-      <p className="flex items-center justify-center gap-1.5 text-center text-xs text-mut"><Icon name="hand" className="size-3.5" /> pinch to zoom · drag to spin · {t("twin3d.disclaimer")}</p>
-
-      <div className="flex items-center justify-between gap-2">
-        <div className="glass flex rounded-full p-1" role="radiogroup" aria-label="Pose">
-          {POSES.map((p) => (
-            <button key={p.id} role="radio" aria-checked={pose === p.id} onClick={() => setPose(p.id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${pose === p.id ? "bg-white/20 text-white" : "text-white/70"}`}>
-              {p.label}
-            </button>
-          ))}
+    <main className={`grid gap-6 px-4 md:grid-cols-[auto_minmax(0,1fr)] md:items-start md:gap-8 md:px-6 lg:gap-14 lg:px-0 ${arMirror ? "pb-28" : "pb-12"}`}>
+      <div className="relative mx-auto pl-[72px] md:sticky md:top-24 md:mx-0 lg:pl-20">
+        <div ref={stage}>
+          <TwinStage now={picture(onNow)} by={by} before={comparing ? picture(against) : null} onSwipe={all.length ? step : undefined} className="w-[min(calc(100vw-104px),calc(60dvh*var(--r)))] md:w-[min(38vw,calc(clamp(440px,100dvh-210px,820px)*var(--r)))]">
+            {making.length > 0 && <span aria-hidden className="tw-sheen" />}
+            {all.length > 0 && (
+              <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
+                <button type="button" aria-pressed={comparing} aria-label="Compare" title="Compare" onClick={compare} className={`${tool} w-11 ${comparing ? "bg-[#fff] text-[#1c1714]" : "bg-[#1c1714]/50 text-[#fff] hover:bg-[#1c1714]/75"}`}>
+                  <Icon name="swap" className="size-5" />
+                </button>
+                {all.length > 1 && (
+                  <button type="button" aria-pressed={touring} aria-label={touring ? "Pause lookbook" : "Play lookbook"} title="Lookbook" onClick={() => { setAgainst(undefined); if (touring) setTouring(false); else step(1, "tour"); }} className={`${tool} w-11 ${touring ? "bg-[#fff] text-[#1c1714]" : "bg-[#1c1714]/50 text-[#fff] hover:bg-[#1c1714]/75"}`}>
+                    <Icon name={touring ? "pause" : "play"} className="size-5" />
+                  </button>
+                )}
+              </div>
+            )}
+            {look && find(onNow)?.src && !making.length && !comparing && !touring && <LightTest key={`l-${look.id}`} src={find(onNow)!.src!} lookId={look.id} />}
+            {look && find(onNow)?.src && !making.length && !comparing && !touring && <SeeItMove key={`m-${look.id}`} src={find(onNow)!.src!} lookId={look.id} category={look.product.category} />}
+            {look && !making.length && !comparing && !touring && <FitXray key={look.id} lookId={look.id} productId={look.product.id} variantId={look.variant.id} size={null} />}
+            {making.length > 0 && <Making key={making[0]} usual={usual} cutout={rail?.find((w) => w.variantId === making[0])?.cutout ?? null} />}
+          </TwinStage>
+          <p className={`mt-3 text-center text-xs text-mut transition-opacity ${look ? "" : "opacity-0"}`} aria-hidden={!look}>{t("twin3d.disclaimer")}</p>
         </div>
-        <button role="switch" aria-checked={spin} onClick={() => setSpin((s) => !s)} className={`glass min-h-10 rounded-full px-4 text-sm font-semibold ${spin ? "text-gold" : "text-white/70"}`}>
-          <span className="inline-flex items-center gap-1.5"><Icon name="refresh" className="size-4" />{spin ? "Spin on" : "Spin off"}</span>
-        </button>
-      </div>
 
-      <ErrorNote error={error} />
-
-      {garment && fit && (
-        <section className="glass space-y-3 rounded-3xl p-4" aria-label="Dressed in">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{garment.title}</p>
-              <p className="text-xs text-mut">
-                Size {fit.size} · fit {fit.fit?.fit ?? "regular"}
-                {fit.fit ? ` · ${Math.max(0, Math.round(fit.fit.ease_m * 100))} cm ease` : ""}
-              </p>
-            </div>
-            <button onClick={() => { setFit(null); setGarment(null); }} className="hit text-sm text-mut underline">Undress</button>
-          </div>
-          {garment.colours.length > 1 && (
-            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Colour">
-              {garment.colours.map((c) => (
-                <button key={c.variantId} role="radio" aria-checked={c.variantId === fit.variantId} aria-label={c.colourName} onClick={() => c.variantId !== fit.variantId && dress(c.variantId, fit.size)} className={`size-10 rounded-full border-[3px] transition ${c.variantId === fit.variantId ? "scale-110 border-gold shadow-[0_0_16px_rgba(242,184,75,.5)]" : "border-white/25"}`} style={{ background: c.colourHex }} />
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Size">
-            {garment.sizes.map((s) => (
-              <button key={s} role="radio" aria-checked={s === fit.size} onClick={() => s !== fit.size && dress(fit.variantId, s)} className={`min-h-10 min-w-12 whitespace-nowrap rounded-full px-3.5 text-sm font-bold transition ${s === fit.size ? "bg-gold/25 shadow-[inset_0_0_0_0.5px_rgb(242_184_75/.6)]" : "bg-fill"}`}>
-                {s}
-                {s === garment.recommended && <span className="ml-1 text-[10px] font-semibold text-mint">your size</span>}
-              </button>
-            ))}
-          </div>
-          <Link href={`/looks/try?variant=${fit.variantId}`} className="flex min-h-11 items-center justify-center text-sm text-gold">See it on my photo twin →</Link>
-        </section>
-      )}
-
-      <section aria-label="Dress my twin">
-        <p className="mb-2 text-sm font-semibold">Dress my twin</p>
-        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-          {wardrobe === null
-            ? Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton h-28 w-20 shrink-0 rounded-2xl" />)
-            : wardrobe.map((w) => (
-                <button key={w.variantId} onClick={() => dress(w.variantId)} aria-label={`Wear ${w.title} in ${w.colourName}`} aria-pressed={fit?.variantId === w.variantId} className={`glass relative h-28 w-20 shrink-0 snap-start overflow-hidden rounded-2xl p-1.5 transition active:scale-95 ${fit?.variantId === w.variantId ? "ring-2 ring-gold" : ""}`}>
-                  {w.cutout && <img src={w.cutout} alt="" className="h-full w-full object-contain" />}
-                  {w.fromLook && <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 text-[9px]">look</span>}
+        {/* Beside the twin at every size, and there from the start, so nothing moves when a look arrives. */}
+        <div className="no-scrollbar absolute -left-1 bottom-7 top-0 flex flex-col gap-2.5 overflow-y-auto overscroll-contain p-1">
+            <div
+              role="radiogroup"
+              aria-label="Your looks"
+              className="flex flex-col gap-2.5"
+              onKeyDown={(e) => {
+                const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                const all = [...e.currentTarget.querySelectorAll("button")];
+                const to = n && all[(all.indexOf(e.target as HTMLButtonElement) + n + all.length) % all.length];
+                if (!to) return;
+                e.preventDefault();
+                to.focus();
+                to.click();
+              }}
+            >
+              {[null, ...near.map((x) => x.look.variant.id)].map((id) => (
+                <button key={id ?? "me"} type="button" role="radio" aria-checked={id === onNow} aria-label={id ? `Put on ${find(id)!.look.product.title}, ${find(id)!.look.variant.colourName}` : "My own clothes"} onClick={() => wear(id)} className={`press relative aspect-[3/4] w-[60px] shrink-0 animate-pop overflow-hidden rounded-sm bg-fill transition-opacity ${id === onNow ? "ring-2 ring-gold ring-offset-2 ring-offset-surface" : "opacity-75 ring-1 ring-line hover:opacity-100"}`}>
+                  <img src={id ? find(id)!.thumb : photo} alt="" draggable={false} className="size-full object-cover object-top" />
                 </button>
               ))}
+            </div>
+            {making.filter((v) => !find(v)).map((v) => (
+              <span key={v} aria-hidden className="relative grid aspect-[3/4] w-[60px] shrink-0 animate-pop place-items-center overflow-hidden rounded-sm bg-fill p-2">
+                <img src={rail?.find((w) => w.variantId === v)?.cutout ?? undefined} alt="" className="max-h-full opacity-40" />
+                <span className="tw-sheen" />
+              </span>
+            ))}
+            {all.length > 0 && <Link href="/looks" aria-label={`All tried on, ${all.length}`} className="press grid aspect-[3/4] w-[60px] shrink-0 place-content-center justify-items-center gap-0.5 rounded-sm text-xs font-semibold text-mut ring-1 ring-inset ring-line transition-colors hover:text-txt">
+              <Icon name="grid" className="size-4" /> All {all.length}
+            </Link>}
         </div>
-      </section>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="glass" onClick={onAdjust}><Icon name="ruler" className="size-5" /> Adjust body</Button>
-        <Button variant="glass" onClick={() => setMenu(true)}><Icon name="more" className="size-5" /> My 3D twin</Button>
       </div>
 
-      <TwinDrapePanel bodySize={avatar.bodySize ?? null} />
+      <div className="min-w-0 space-y-8 lg:space-y-10">
+        {error != null && <LimitState error={error} />}
+        {look && (
+          <section key={look.product.id} aria-label="Wearing" className="animate-rise border-b border-line pb-8">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <Link href={`/m/${look.maker.handle}`} className="inline-flex min-h-6 items-center gap-1.5 text-sm text-mut transition-colors hover:text-txt">
+                  {look.maker.name} {look.maker.verified && <Icon name="checkCircle" className="size-4 text-mint" />}
+                </Link>
+                <h2 className="text-balance font-display text-[22px] font-bold leading-[1.15] sm:text-[26px] tracking-[-0.02em] lg:text-[34px]">{look.product.title}</h2>
+              </div>
+              <button type="button" onClick={() => wear(null)} className="press grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-inset ring-line hover:bg-fill" aria-label="Take it off"><Icon name="x" className="size-4" /></button>
+            </div>
+            <p className="mt-3 font-display text-xl font-bold tabular-nums lg:text-2xl"><LookPrice handle={look.maker.handle} productId={look.product.id} priceRwf={look.product.priceRwf} /></p>
+            {look.variants.length > 1 && (
+              <div className="mt-4 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Colour">
+                {look.variants.map((c) => (
+                  <button key={c.id} type="button" role="radio" aria-checked={c.id === onNow} aria-label={c.colourName} title={c.colourName} onClick={() => c.id !== onNow && pick(c.id)} className={`press grid size-11 place-items-center rounded-full border-2 ${c.id === onNow ? "border-gold" : "border-transparent"} ${making.includes(c.id) ? "opacity-50" : ""}`}>
+                    <span className="size-8 rounded-full ring-1 ring-inset ring-fg/20" style={{ background: c.colourHex }} />
+                  </button>
+                ))}
+                <span className="ml-1.5 text-sm text-mut">{look.variant.colourName}</span>
+              </div>
+            )}
+            <div className="mt-6 flex items-center gap-2.5 [&>.grad-cta]:min-h-[52px] [&>.grad-cta]:flex-1 [&>.grad-cta]:justify-center lg:[&>.grad-cta]:max-w-[300px]">
+              <HoldToBuy key={look.id} look={look} />
+              {([["heart", look.saved ? "Saved" : "Save", save], ["users", "Ask friends", () => setAsk(true)], ["share", "Share", share]] as const).map(([icon, label, run]) => (
+                <button key={icon} type="button" aria-label={label} title={label} aria-pressed={icon === "heart" ? look.saved : undefined} onClick={() => void run()} className="press grid size-[52px] shrink-0 place-items-center rounded-full ring-1 ring-inset ring-line hover:bg-fill">
+                  <Icon key={String(look.saved)} name={icon} filled={icon === "heart" && look.saved} className={`size-5 ${icon === "heart" && look.saved ? "animate-pop text-terra" : ""}`} />
+                </button>
+              ))}
+            </div>
+            <CircleAsk look={look} open={ask} onClose={() => setAsk(false)} />
+          </section>
+        )}
 
-      <nav aria-label="Mirror mode" className="fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),14px)] z-30 flex justify-center">
-        <div className="glass flex max-w-[calc(100%-32px)] rounded-full p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.45)]">
-          <span aria-current="page" className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/20 px-4 text-sm font-bold"><Icon name="cube" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.title")}</span></span>
-          {state.arMirrorPilot && (
-            <Link href={`/mirror/ar${fit ? `?variant=${fit.variantId}` : ""}`} className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white/80"><Icon name="mirror" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.ar")}</span></Link>
-          )}
-        </div>
-      </nav>
+        <section aria-labelledby="try" className="@container">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+            <h2 id="try" className="font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[26px]">{t("twin3d.pick")}</h2>
+            <button type="button" disabled={!fresh.length || making.length >= AT_ONCE} onClick={() => pick(fresh[Math.floor(Math.random() * fresh.length)].variantId)} className="press inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-gold ring-1 ring-inset ring-line hover:bg-fill disabled:opacity-40">
+              <Icon name="sparkle" className="size-4" /> Surprise me
+            </button>
+          </div>
+          {me && !me.wears ? <GenderPicker onDone={restart} /> : <TwinShelf items={rail} worn={onNow} tried={(id) => Boolean(find(id))} making={making} full={making.length >= AT_ONCE} onPick={pick} />}
+        </section>
 
-      <Sheet open={menu} onClose={() => setMenu(false)}>
-        <p className="font-display text-xl font-black">My 3D twin</p>
-        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-          <dt className="text-mut">Version</dt>
-          <dd>{avatar.version}</dd>
-          <dt className="text-mut">Made from</dt>
-          <dd>{avatar.source === "TURNAROUND" ? "Your turn capture" : avatar.source === "PERSONA" ? `Synthetic persona ${avatar.persona}` : "Your measurements"}</dd>
-          <dt className="text-mut">Body size</dt>
-          <dd>{avatar.bodySize ?? "—"}</dd>
-          <dt className="text-mut">Skin tone</dt>
-          <dd className="flex items-center gap-2">{avatar.skinHex && <span className="inline-block size-4 rounded-full border border-white/30" style={{ background: avatar.skinHex }} />}{avatar.skinHex ?? "—"}</dd>
-          <dt className="text-mut">Quality check</dt>
-          <dd>{avatar.eval?.passed ? `✓ passed (skin Δ ${avatar.eval.skin_tone_delta.toFixed(3)})` : "—"}</dd>
-        </dl>
-        <ul aria-label="Privacy" className="mt-3 flex flex-wrap gap-2">
-          <li><Fact icon="lock">Encrypted · only you</Fact></li>
-          <li><Fact icon="shield">Never shared with makers</Fact></li>
-          <li><Fact icon="refresh">Frames deleted</Fact></li>
-        </ul>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="glass" onClick={async () => { setMenu(false); await onRebuild(); }}>Delete &amp; rebuild</Button>
-          <DetourLink href="/trust" className="glass flex min-h-12 items-center justify-center rounded-2xl font-semibold">Privacy</DetourLink>
-        </div>
-      </Sheet>
+        {/* Clothes from anywhere: seen on someone, a fabric bought at the market, the closet at home. */}
+        {me?.wears && (
+          <section aria-labelledby="bring">
+            <h2 id="bring" className="mb-3 font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[26px]">{t("bring.title")}</h2>
+            <BringRow />
+          </section>
+        )}
+
+        {/* Trying on for something, not only for one garment: the assistant dresses the twin for the day. */}
+        <section aria-labelledby="for">
+          <h2 id="for" className="mb-3 font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[26px]">{t("try.for")}</h2>
+          <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+            {OCCASIONS.map((k) => (
+              <li key={k} className="shrink-0"><Link href={occasionHref(t(k))} className="press inline-flex min-h-11 items-center rounded-full bg-fill px-4 text-sm font-semibold hover:bg-fill-2">{t(k)}</Link></li>
+            ))}
+          </ul>
+        </section>
+
+        <nav aria-label="MyTwin" className="grid grid-cols-3 gap-2 border-t border-line pt-6">
+          <Tile href="/mirror" icon="person">{t("mirror.title")}</Tile>
+          <Tile href="/mirror?retake=1" icon="camera">New photo</Tile>
+          <Tile href="/trust" icon="shield">Privacy</Tile>
+        </nav>
+      </div>
+
+      {arMirror && (
+        <nav aria-label="Mirror mode" className="fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),14px)] z-30 flex justify-center">
+          <div className="glass flex max-w-[calc(100%-32px)] rounded-full p-1.5 shadow-e3">
+            <span aria-current="page" className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-fg px-4 text-sm font-bold text-surface"><Icon name="person" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.title")}</span></span>
+            <Link href={`/mirror/ar${look ? `?variant=${look.variant.id}` : ""}`} className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-mut"><Icon name="mirror" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.ar")}</span></Link>
+          </div>
+        </nav>
+      )}
     </main>
   );
 }
 
-const FIELDS = [
-  { key: "heightCm", label: "Height", min: 140, max: 200 },
-  { key: "bustCm", label: "Bust", min: 70, max: 140 },
-  { key: "waistCm", label: "Waist", min: 55, max: 130 },
-  { key: "hipsCm", label: "Hips", min: 75, max: 150 },
-] as const;
 
-/** FR-AVA-03: adjust the twin's body measurements (builds a new version, same skin tone). */
-function AdjustSheet({ open, onClose, avatar, onBuilt }: { open: boolean; onClose: () => void; avatar: Avatar3dView; onBuilt: (a: Avatar3dView) => void }) {
-  const [vals, setVals] = useState<Record<string, number>>({});
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (open) setVals(Object.fromEntries(FIELDS.map((f) => [f.key, Math.round(avatar.measurements?.[f.key] ?? (f.min + f.max) / 2)])));
-  }, [open, avatar]);
-  async function save() {
-    setError(null);
-    const changed = Object.fromEntries(Object.entries(vals).filter(([k, v]) => Math.round(avatar.measurements?.[k] ?? -1) !== v));
-    if (!Object.keys(changed).length) return onClose();
-    try {
-      onBuilt(await api<Avatar3dView>("/twin3d/adjust", { method: "POST", json: { measurements: changed } }));
-      onClose();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
+function Tile({ href, icon, children }: { href: string; icon: IconName; children: ReactNode }) {
   return (
-    <Sheet open={open} onClose={onClose}>
-      <p className="font-display text-xl font-black">Adjust my body</p>
-      <p className="text-sm text-mut">Skin tone stays the same</p>
-      <div className="mt-4 space-y-4">
-        {FIELDS.map((f) => (
-          <div key={f.key}>
-            <label htmlFor={`m-${f.key}`} className="flex justify-between text-sm font-semibold">
-              <span>{f.label}</span>
-              <span className="tabular-nums text-gold">{vals[f.key]} cm</span>
-            </label>
-            <input id={`m-${f.key}`} type="range" min={f.min} max={f.max} value={vals[f.key] ?? f.min} onChange={(e) => setVals((v) => ({ ...v, [f.key]: Number(e.target.value) }))} className="mt-1 w-full accent-[#f2b84b]" />
-          </div>
-        ))}
-      </div>
-      <ErrorNote error={error} />
-      <Button className="mt-4 w-full" onClick={save}>Rebuild my twin</Button>
-    </Sheet>
-  );
-}
-
-/** Stylised orbiting figure (no likeness): depth rings + soft glow. */
-function Hero({ small }: { small?: boolean }) {
-  return (
-    <div className={`relative mx-auto ${small ? "h-36 w-28" : "h-56 w-40"}`} aria-hidden>
-      <div className="absolute inset-x-0 bottom-1 h-6 rounded-[50%] border-2 border-gold/60 shadow-[0_0_24px_rgba(242,184,75,.45)]" />
-      <div className="absolute inset-x-3 bottom-[42%] h-8 animate-[orb-spin_6s_linear_infinite] rounded-[50%] border border-sky/50 motion-reduce:animate-none" style={{ transform: "rotateX(70deg)" }} />
-      <svg viewBox="0 0 100 200" className="relative h-full w-full drop-shadow-[0_0_24px_rgba(139,92,246,.45)]">
-        <defs>
-          <linearGradient id="h3d" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#f2b84b" stopOpacity=".9" />
-            <stop offset="1" stopColor="#8b5cf6" stopOpacity=".85" />
-          </linearGradient>
-        </defs>
-        <circle cx="50" cy="24" r="15" fill="url(#h3d)" />
-        <path d="M30 46h40l7 66h-9l-4 80H54l-4-58-4 58H36l-4-80h-9z" fill="url(#h3d)" opacity=".9" />
-      </svg>
-    </div>
+    <DetourLink href={href} className="press flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-md text-sm font-medium text-mut transition-colors hover:bg-fill hover:text-txt">
+      <Icon name={icon} className="size-5 text-gold" /> {children}
+    </DetourLink>
   );
 }

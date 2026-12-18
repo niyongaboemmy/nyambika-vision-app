@@ -6,7 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import cookieParser from "cookie-parser";
 import { json } from "express";
 import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import request from "supertest";
@@ -291,7 +291,7 @@ describe("Try-on as a Service (E37, FR-AGT-06)", () => {
   afterAll(() => new Promise<void>((r) => hook.close(() => r())));
 
   const waitFor = async (key: string, id: string) => {
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < Number(process.env.RENDER_WAIT_S ?? 60) * 2; i++) {
       const j = (await request(app.getHttpServer()).get(`/v1/partner/tryon/${id}`).set(bearer(key)).expect(200)).body;
       if (!["queued", "generating", "guarding"].includes(j.status)) return j;
       await new Promise((r) => setTimeout(r, 500));
@@ -305,8 +305,12 @@ describe("Try-on as a Service (E37, FR-AGT-06)", () => {
     const live = await newKey(partner.id, { env: "LIVE" });
     const sandbox = await newKey(partner.id, { env: "SANDBOX" });
     const http = request(app.getHttpServer());
-    const garment = readFileSync(join(__dirname, "../storage/seed/a-line-dress-crimson-circles.png")).toString("base64");
-    const job = { model_id: "nya-model-2", garment_image_b64: garment, garment_category: "dress" };
+    // A photographed shirt from the catalogue, so the real model's picture passes the guard and the billing and webhook
+    // steps below can follow (a dress would uncover legs the model has to invent, which the skin-tone check may
+    // rightly refuse). The drawn seed dress only stands in without the catalogue.
+    const real = join(__dirname, "../storage/public/media/cmwe5b3u900dn8o8nf8bzl5nw/cmwe5b3ud00e28o8nufxub315-cutout.png");
+    const garment = readFileSync(existsSync(real) ? real : join(__dirname, "../storage/seed/a-line-dress-crimson-circles.png")).toString("base64");
+    const job = { model_id: "nya-model-2", garment_image_b64: garment, garment_category: existsSync(real) ? "shirt" : "dress" };
 
     // Draft contract: live refused, sandbox allowed.
     expect((await http.post("/v1/partner/tryon").set(bearer(live.secret)).send(job).expect(402)).body.code).toBe("CONTRACT_INACTIVE");
@@ -351,5 +355,5 @@ describe("Try-on as a Service (E37, FR-AGT-06)", () => {
     expect(csv).toContain('"total_due_rwf",50150');
     expect(csv).toContain(`"${sb.id}"`);
     expect(await prisma.usageEvent.count({ where: { kind: "PARTNER_TRYON", refId: { in: [a.id, b.id, sb.id] } } })).toBe(3);
-  }, 120_000);
+  }, Math.max(120_000, Number(process.env.RENDER_WAIT_S ?? 0) * 3000));
 });

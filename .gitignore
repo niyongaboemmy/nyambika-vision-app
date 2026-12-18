@@ -12,6 +12,7 @@ coverage/
 apps/api/storage/
 apps/ai/.venv/
 apps/ai/storage/
+apps/ai/models/
 __pycache__/
 *.pyc
 apps/web/test-results/

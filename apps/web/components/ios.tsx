@@ -89,7 +89,7 @@ export function GroupRow({
   if (href)
     return (
       <li>
-        <Link href={href} className={`${row} press active:bg-surface-3`}>
+        <Link href={href} className={`${row} press hover:bg-fill active:bg-surface-3`}>
           {body}
         </Link>
       </li>
@@ -103,7 +103,7 @@ export function GroupRow({
             haptic("light");
             onClick();
           }}
-          className={`${row} press active:bg-surface-3`}
+          className={`${row} press hover:bg-fill active:bg-surface-3`}
         >
           {body}
         </button>
@@ -145,7 +145,7 @@ export function ActionSheet({ open, onClose, title, actions, cancelLabel = "Canc
   if (!open || !mounted) return null;
   const btn = "press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px]";
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "Actions"} className="fixed inset-0 z-[70] flex items-end justify-center px-2 pb-[max(env(safe-area-inset-bottom),8px)]">
+    <div role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "Actions"} className="fixed inset-0 z-[70] flex items-end justify-center px-2 lg:items-center pb-[max(env(safe-area-inset-bottom),8px)]">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 animate-fade bg-black/40" />
       <div ref={panel} className="relative w-full max-w-[460px] animate-rise space-y-2">
         <div className="material overflow-hidden rounded-[14px] text-fg [&>*+*]:hairline-t">

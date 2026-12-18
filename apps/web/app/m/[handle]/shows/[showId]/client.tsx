@@ -220,18 +220,18 @@ export function ShowClient({ initial }: { initial: ShowView }) {
 
   if (!watching) {
     return (
-      <main className="theme-media relative mx-auto min-h-dvh w-full max-w-[480px] overflow-hidden bg-ink pb-10 text-txt">
-        <header className="relative h-[58dvh] min-h-[360px]">
+      <main className="theme-media relative mx-auto min-h-dvh w-full max-w-[480px] overflow-hidden bg-ink pb-10 text-txt md:max-w-[760px] lg:grid lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-16 lg:overflow-visible lg:pb-0 lg:pr-[max(32px,calc((100vw-1280px)/2))]">
+        <header className="relative h-[58dvh] min-h-[360px] lg:sticky lg:top-0 lg:h-dvh lg:self-start">
           {show.cover && <img loading="lazy" decoding="async" src={show.cover} alt="" className="absolute inset-0 size-full object-cover" />}
           <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-ink" />
           <Link href={`/m/${show.maker.handle}`} aria-label={`Back to ${show.maker.name}`} className="glass absolute left-4 top-[max(env(safe-area-inset-top),14px)] grid size-11 place-items-center rounded-full !bg-black/40 text-[#fff]">←</Link>
-          <div className="absolute inset-x-5 bottom-4">
+          <div className="absolute inset-x-5 bottom-4 lg:inset-x-10 lg:bottom-10">
             <p className="text-[11px] font-bold uppercase tracking-[.22em] text-gold">{t("vr.fashionShow")} · {show.maker.name}</p>
-            <h1 className="mt-1 font-display text-4xl font-black leading-[1.05]">{show.title}</h1>
+            <h1 className="mt-1 font-display text-4xl font-black leading-[1.05] lg:text-6xl">{show.title}</h1>
             <p className="mt-2 text-sm text-txt/85">{fmtWhen(show.startsAt)} · {show.items.length} looks · {Math.ceil(show.durationSec / 60)} min</p>
           </div>
         </header>
-        <section className="space-y-4 px-5">
+        <section className="min-w-0 space-y-4 px-5 lg:px-0 lg:py-10">
           {phase === "UPCOMING" ? (
             <div className="glass flex items-center justify-between rounded-3xl p-4">
               <div>
@@ -244,7 +244,7 @@ export function ShowClient({ initial }: { initial: ShowView }) {
             <div className="glass rounded-3xl p-4">
               <p className="font-display text-2xl font-black">That&apos;s a wrap</p>
               <p className="text-sm text-mut">Replay with live reactions</p>
-              <button onClick={() => void startReplay()} className="grad-cta mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl font-bold"><Icon name="play" className="size-5" filled /> {t("vr.replay")}</button>
+              <button onClick={() => void startReplay()} className="grad-cta mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full font-bold"><Icon name="play" className="size-5" filled /> {t("vr.replay")}</button>
             </div>
           )}
           {phase === "UPCOMING" && (
@@ -254,7 +254,7 @@ export function ShowClient({ initial }: { initial: ShowView }) {
                   ✓ {t("vr.rsvpDone")} <span className="text-xs font-normal text-mut">· tap to cancel</span>
                 </button>
               ) : (
-                <button onClick={() => void rsvp(true)} disabled={rsvpBusy} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-black shadow-[0_14px_36px_rgba(224,112,63,.4)]">
+                <button onClick={() => void rsvp(true)} disabled={rsvpBusy} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-lg font-black shadow-[0_14px_36px_rgba(224,112,63,.4)]">
                   <Icon name="bell" className="size-5" /> {me ? t("vr.rsvp") : `Sign in · ${t("vr.rsvp")}`}
                 </button>
               )}
@@ -265,10 +265,10 @@ export function ShowClient({ initial }: { initial: ShowView }) {
           {show.description && <p className="text-[15px] leading-relaxed text-txt/90">{show.description}</p>}
           <div>
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-gold">On the runway</h2>
-            <ul tabIndex={0} aria-label="Looks in this show" className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5">
+            <ul tabIndex={0} aria-label="Looks in this show" className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:px-0">
               {show.items.map((i) => (
-                <li key={i.position} className="w-32 shrink-0">
-                  <div className="glass overflow-hidden rounded-3xl">{(i.runway?.poster ?? i.photo) && <img loading="lazy" decoding="async" src={(i.runway?.poster ?? i.photo)!} alt="" className="h-40 w-full object-cover" />}</div>
+                <li key={i.position} className="w-32 shrink-0 lg:w-auto">
+                  <div className="glass overflow-hidden rounded-3xl">{(i.runway?.poster ?? i.photo) && <img loading="lazy" decoding="async" src={(i.runway?.poster ?? i.photo)!} alt="" className="h-40 w-full object-cover lg:h-56" />}</div>
                   <p className="mt-1 truncate text-sm font-semibold">{i.product.title}</p>
                   <p className="text-xs text-gold">{money(i.product)}</p>
                 </li>

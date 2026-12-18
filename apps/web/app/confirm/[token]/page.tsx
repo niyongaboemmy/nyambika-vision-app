@@ -137,7 +137,8 @@ export default function ConfirmMandate() {
   return (
     <Screen>
       <TopBar />
-      <main className="space-y-4 px-4 pb-12">
+      <main className="space-y-4 px-4 pb-12 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8 lg:space-y-0 lg:px-0 lg:pt-4">
+        <div className="space-y-4">
         <section className="animate-rise space-y-2 pt-1">
           <p className="flex flex-wrap items-center gap-2 text-sm text-txt/85">
             <span aria-hidden className="orb size-5 rounded-full" />
@@ -181,6 +182,8 @@ export default function ConfirmMandate() {
           {m.state === "open" && clock && !expired && <p className="mt-2 text-xs text-mut"><Icon name="clock" className="mr-1 inline size-3.5 align-[-2px]" />{t("mandate.expires")} {clock.label}</p>}
         </section>
 
+        </div>
+        <div className="lg:sticky lg:top-24">
         {declined ? (
           <p role="status" className="glass rounded-3xl p-5 text-center font-semibold">{t("mandate.declined")}</p>
         ) : m.state === "confirmed" ? (
@@ -196,19 +199,19 @@ export default function ConfirmMandate() {
             <button type="button" onClick={decline} className="mx-auto block min-h-11 px-4 text-sm text-mut underline">{t("mandate.decline")}</button>
           </div>
         ) : (
-          <section aria-label="Confirm" className="space-y-4">
+          <section aria-label="Confirm" className="space-y-4 lg:rounded-[32px] lg:bg-surface-2 lg:p-6 lg:shadow-e2">
             <fieldset>
-              <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">Delivery</legend>
+              <legend className="field-label">Delivery</legend>
               <div className="flex flex-wrap gap-2">
                 <Chip active={delivery === "PICKUP"} onClick={() => setDelivery("PICKUP")}><Icon name="store" className="size-4" /> Pickup in {m.maker.sector} · free</Chip>
                 <Chip active={delivery === "DELIVERY"} onClick={() => setDelivery("DELIVERY")}><Icon name="moto" className="size-4" /> Delivery · +{rwf(m.deliveryFeeRwf)}</Chip>
               </div>
             </fieldset>
             {delivery === "DELIVERY" && (
-              <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address (e.g. KG 7 Ave, Kacyiru)" aria-label="Delivery address" className="glass h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+              <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address (e.g. KG 7 Ave, Kacyiru)" aria-label="Delivery address" className="field" />
             )}
             <fieldset>
-              <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">Pay with</legend>
+              <legend className="field-label">Pay with</legend>
               <div className="flex flex-wrap gap-2">
                 <Chip active={wallet === "MTN_MOMO"} onClick={() => setWallet("MTN_MOMO")}><span aria-hidden className="size-2.5 rounded-full bg-[#ffcc00]" /> MTN MoMo · {me.phone.slice(-4).padStart(8, "•")}</Chip>
                 <Chip active={wallet === "AIRTEL_MONEY"} onClick={() => setWallet("AIRTEL_MONEY")}><span aria-hidden className="size-2.5 rounded-full bg-[#e40000]" /> Airtel Money</Chip>
@@ -242,6 +245,7 @@ export default function ConfirmMandate() {
             <button type="button" onClick={decline} className="mx-auto block min-h-11 px-4 text-sm text-mut underline">{t("mandate.decline")}</button>
           </section>
         )}
+        </div>
       </main>
     </Screen>
   );

@@ -45,6 +45,13 @@ export class CheckoutService {
       include: { product: { include: { page: true, makers: { include: { coopMember: true } } } } },
     });
     const byId = new Map(variants.map((v) => [v.id, v]));
+    // A gift line says who it is for: the first name only.
+    const grants = await this.prisma.giftAccess.findMany({ where: { id: { in: items.flatMap((i) => (i.giftAccessId ? [i.giftAccessId] : [])) } }, select: { id: true, ownerId: true } });
+    const owners = await this.prisma.user.findMany({ where: { id: { in: grants.map((g) => g.ownerId) } }, select: { id: true, name: true } });
+    const giftFor = (id: string | null) => {
+      const owner = owners.find((o) => o.id === grants.find((g) => g.id === id)?.ownerId);
+      return owner ? (owner.name ?? "").trim().split(/\s+/)[0] || null : null;
+    };
     return items.flatMap((i) => {
       const v = byId.get(i.variantId);
       if (!v) return [];
@@ -58,6 +65,8 @@ export class CheckoutService {
         size: i.size,
         qty: i.qty,
         lookId: i.lookId,
+        giftAccessId: i.giftAccessId,
+        giftFor: giftFor(i.giftAccessId),
         title: p.title,
         colourName: v.colourName,
         unitPriceRwf: p.priceRwf,
@@ -234,6 +243,7 @@ export class CheckoutService {
           payoutLabel: g.payoutLabel,
           idempotencyKey,
           lookId: g.lines.find((l) => l.lookId)?.lookId ?? null,
+          giftAccessId: g.lines.find((l) => l.giftAccessId)?.giftAccessId ?? null,
           readyBy: new Date(Date.now() + Math.max(1, g.leadTimeDays) * 86400_000),
           items: {
             create: g.lines.map((l) => ({

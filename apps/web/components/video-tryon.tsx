@@ -226,7 +226,7 @@ export function VideoRail({ look }: { look: Look }) {
               <legend className="sr-only">What to use</legend>
               {(
                 [
-                  ["TURNAROUND", "rotate", state?.onTwin ? "My twin" : "AI model", "A gentle turn"],
+                  ["TURNAROUND", "rotate", state?.onTwin ? "MyTwin" : "AI model", "A gentle turn"],
                   ["CLIP", "video", "My short clip", "≤ 4 s · deleted after"],
                 ] as const
               ).map(([v, icon, title, sub]) => (

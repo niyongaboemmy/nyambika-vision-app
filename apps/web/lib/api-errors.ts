@@ -14,16 +14,17 @@ export type ErrorKind =
   | "consent" // VOICE_CONSENT, CONSENT_REQUIRED, CONSENT_WITHDRAWN, NO_CONSENT
   | "rate" // other 429s: circle votes, voice, presence joins, OTP, video/motion allowances
   | "pilot" // PILOT_ONLY
+  | "audience" // AUDIENCE_MISMATCH: cut for women / men, the shopper chose the other
   | "gate" // NLB_GATE (studio/admin)
   | "payment" // payment declined / timed out
   | "offline" // fetch never reached the server
   | "auth" // 401 after the silent refresh
   | "server" // 5xx or a non-JSON gateway page
   | "validation" // 400 "Validation failed" with field issues
-  | "error"; // any other 4xx: keep the API's human message
+  | "error" | "tryon-pay"; // any other 4xx: keep the API's human message
 
 /** Kinds that are designed states (calm card, no red). */
-export const EXPECTED_KINDS: ReadonlySet<ErrorKind> = new Set(["daily-cap", "resting", "consent", "rate", "pilot", "gate", "payment", "offline", "auth"]);
+export const EXPECTED_KINDS: ReadonlySet<ErrorKind> = new Set(["tryon-pay", "daily-cap", "resting", "consent", "rate", "pilot", "audience", "gate", "payment", "offline", "auth"]);
 
 export interface ErrorLike {
   status?: number;
@@ -34,6 +35,8 @@ export interface ErrorLike {
 }
 
 export interface Described {
+  /** Price of one more try-on (tryon-pay). */
+  priceRwf?: number;
   kind: ErrorKind;
   expected: boolean;
   status: number;
@@ -128,7 +131,10 @@ export function describeError(e: unknown, locale: Locale = currentLocale()): Des
     // Without a known purpose the API's sentence is the most specific guidance we have.
     return make("consent", tr(locale, "err.consent.title"), copy ? tr(locale, copy) : raw || tr(locale, "err.consent.generic"), { purpose });
   }
+  if (code === "TRYON_PAY") return make("tryon-pay", tr(locale, "pay.title"), "", { priceRwf: field<number>(body, "priceRwf") ?? 0 });
   if (code === "PILOT_ONLY") return make("pilot", tr(locale, "err.pilot.title"), tr(locale, "err.pilot.body"));
+  if (code === "AUDIENCE_MISMATCH")
+    return make("audience", tr(locale, field<string>(body, "audience") === "MEN" ? "err.audience.men" : "err.audience.women"), tr(locale, "err.audience.body"));
   if (code === "NLB_GATE") return make("gate", tr(locale, "err.gate.title"), raw || tr(locale, "err.gate.body"));
   if (code === "PAYMENT_FAILED" || code === "PAYMENT_TIMEOUT" || code === "PAYMENT_DECLINED")
     return make("payment", tr(locale, "err.payment.title"), tr(locale, "err.payment.body"));

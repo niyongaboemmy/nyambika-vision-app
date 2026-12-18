@@ -1,11 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { normalizePhone, WALLET_LABEL, type Wallet } from "@nyambika/contracts/region-data";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AddToBag } from "@/components/bag";
 import { DiscountField, type AppliedDiscount } from "@/components/growth-offer";
-import { WalletPhone, type CheckoutResult } from "@/components/region-pay";
+import { WalletPhone, type CheckoutResult, CodeField, PickupChip } from "@/components/region-pay";
 import { SizeNotes, useSizeRecommendation } from "@/components/size-hint";
 import { SPRING } from "@/components/look-rail";
 import { Icon } from "@/components/icons";
@@ -20,6 +21,8 @@ import { track } from "@/lib/track";
 import { useNeedSignIn } from "@/lib/auth-ask";
 import { go, takeResume } from "@/lib/use-nav";
 import { withReturn } from "@/lib/nav";
+
+const SizeFit = dynamic(() => import("@/components/size-fit").then((m) => m.SizeFit), { ssr: false });
 
 const HOLD_MS = 1200;
 const DELIVERY_FEE = 2000;
@@ -52,8 +55,10 @@ export function HoldToBuy({ look, autoOpen = false }: { look: Look; /** E35: ope
   const commerce = useCommerce(look.maker.handle);
   const regional = commerce && commerce.currency !== "RWF" ? commerce : null;
 
+  const [fitting, setFitting] = useState(false);
+  const [turn, setTurn] = useState(0);
   // E32: profile vs size chart recommendation (falls back to the twin estimate server-side).
-  const rec = useSizeRecommendation(look.product.id, look.variant.id, open);
+  const rec = useSizeRecommendation(look.product.id, look.variant.id, open, turn);
   const recSize = rec && look.variant.sizes.includes(rec.size) ? rec.size : null;
   const picked = useRef(false);
   useEffect(() => { if (recSize && !picked.current) setSize(recSize); }, [recSize]);
@@ -95,27 +100,28 @@ export function HoldToBuy({ look, autoOpen = false }: { look: Look; /** E35: ope
           setOpen(true);
           track("buy_sheet_opened", { lookId: look.id });
         }}
-        className="grad-cta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold text-white shadow-[0_10px_28px_-10px_rgba(139,92,246,.8)] transition-transform duration-300 active:scale-95 disabled:opacity-60"
+        className="grad-cta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(122,48,20,.55)] transition-transform duration-300 active:scale-95 disabled:opacity-60"
         style={{ transitionTimingFunction: SPRING }}
         disabled={!look.variant.inStock}
       >
         <Icon name="bag" className="size-[18px]" />
         {look.variant.inStock ? "Buy" : "Sold out"}
       </button>
-      {me && <Sheet open={open} onClose={() => !busy && setOpen(false)}>
-        <div className="max-h-[80dvh] overflow-y-auto overscroll-contain pr-1">
-        <h3 className="font-display text-2xl font-black">{look.product.title}{look.product.madeToOrder ? " · tailor-made" : ""}</h3>
+      {me && open && fitting && <SizeFit productId={look.product.id} variantId={look.variant.id} size={size} gender={me.wears ?? "WOMEN"} onPick={(s) => { if (look.variant.sizes.includes(s)) { picked.current = true; setSize(s); } }} onClose={() => { setFitting(false); setTurn((n) => n + 1); }} />}
+      {me && <Sheet open={open} onClose={() => !busy && !fitting && setOpen(false)}>
+        <div>
+        <h3 className="text-lg font-bold leading-tight">{look.product.title}{look.product.madeToOrder ? " · tailor-made" : ""}</h3>
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-mut">{look.maker.name}{look.maker.verified && <Icon name="checkCircle" className="size-3.5 text-mint" />} · {look.variant.colourName} · ready {eta}</p>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-4">
           <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">Size</p>
+            <p className="sr-only">Size</p>
             <div className="flex flex-wrap gap-2">
               {look.variant.sizes.map((s) => (
                 <Chip key={s} active={s === size} onClick={() => { picked.current = true; setSize(s); }}>{s === recSize ? <><Icon name="ruler" className="size-4" />{s} · {rec!.basis === "PROFILE" ? t("size.recommended") : t("buy.sizeFromTwin")}</> : s === twinSize && !recSize ? <><Icon name="ruler" className="size-4" />{s} · {t("buy.sizeFromTwin")}</> : s}</Chip>
               ))}
             </div>
-            <SizeNotes rec={recSize ? rec : null} size={size} resumeKey={resumeKey} />
+            <SizeNotes rec={recSize ? rec : null} size={size} onOpen={() => setFitting(true)} />
           </div>
           {commerce === undefined ? (
             <div className="h-40 animate-pulse rounded-2xl bg-white/5" aria-hidden />
@@ -125,10 +131,10 @@ export function HoldToBuy({ look, autoOpen = false }: { look: Look; /** E35: ope
             <>
               <div className="flex flex-wrap gap-2">
                 <Chip active={delivery === "DELIVERY"} onClick={() => setDelivery("DELIVERY")}><Icon name="moto" className="size-4" />Delivery {eta} · +{rwf(DELIVERY_FEE)}</Chip>
-                <Chip active={delivery === "PICKUP"} onClick={() => setDelivery("PICKUP")}><Icon name="store" className="size-4" />Pickup in {look.maker.sector}</Chip>
+                <PickupChip sector={look.maker.sector} active={delivery === "PICKUP"} onClick={() => setDelivery("PICKUP")} />
               </div>
               {delivery === "DELIVERY" && (
-                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address (e.g. KG 7 Ave, Kacyiru)" aria-label="Delivery address" className="glass h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address (e.g. KG 7 Ave, Kacyiru)" aria-label="Delivery address" className="field" />
               )}
               <div className="flex flex-wrap gap-2">
                 <Chip active={wallet === "MTN_MOMO"} onClick={() => setWallet("MTN_MOMO")}><span aria-hidden className="size-2.5 rounded-full bg-[#ffcb05]" />MTN MoMo · {me.phone.slice(-4).padStart(8, "•")}</Chip>
@@ -197,20 +203,14 @@ function RegionHold({ look, commerce, size, eta, busy, setBusy }: { look: Look; 
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Chip active={delivery === "DELIVERY"} onClick={() => setDelivery("DELIVERY")}><Icon name="moto" className="size-4" />In {commerce.country} {eta} · +{show(commerce.domesticDeliveryMinor, commerce.currency).primary}</Chip>
-        <Chip active={delivery === "PICKUP"} onClick={() => setDelivery("PICKUP")}><Icon name="store" className="size-4" />Pickup in {look.maker.sector}</Chip>
+        <Chip active={delivery === "DELIVERY"} onClick={() => setDelivery("DELIVERY")}><Icon name="moto" className="size-4" />{t("bag.delivery")} {eta} · +{show(commerce.domesticDeliveryMinor, commerce.currency).primary}</Chip>
+        <PickupChip sector={look.maker.sector} active={delivery === "PICKUP"} onClick={() => setDelivery("PICKUP")} />
       </div>
       {delivery === "DELIVERY" && (
-        <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address" aria-label="Delivery address" className="glass h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+        <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address" aria-label="Delivery address" className="field" />
       )}
       <WalletPhone commerce={commerce} methods={commerce.wallets} method={method} onMethod={setMethod} phone={phone} onPhone={setPhone} />
-      <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Discount code (optional)" aria-label="Discount code" maxLength={24} className="glass h-11 w-full rounded-2xl px-4 text-sm uppercase outline-none placeholder:normal-case placeholder:text-white/40" />
-      <div className="rounded-2xl bg-gradient-to-br from-violet/25 to-terra/20 p-4 text-center">
-        <p className="text-xs uppercase tracking-widest text-mut">{t("region.charged")}</p>
-        <p className="font-display text-3xl font-black">{shown.primary}</p>
-        {shown.approx && <p className="text-sm text-txt/80">{shown.approx} <span className="text-mut">· reference only</span></p>}
-        <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-1 text-xs text-mut"><Icon name="lock" className="size-3.5 text-gold" /> {t("buy.paidTo")} {look.maker.name} in {commerce.currency} · offers auto-apply</p>
-      </div>
+      <CodeField code={code} onCode={setCode} />
       <ErrorNote error={error} />
       <HoldRing
         label={`${t("buy.title")}: ${shown.primary}`}
@@ -220,7 +220,11 @@ function RegionHold({ look, commerce, size, eta, busy, setBusy }: { look: Look; 
         hint={`Press and hold 1 second · then approve in ${method ? WALLET_LABEL[method] : "your wallet"}`}
       />
       {needsAddress && <p className="text-center text-xs text-gold">Add a delivery address to continue</p>}
-      {commerce.taxNote && <p className="text-center text-[11px] text-mut">{commerce.taxNote}</p>}
+      <p className="text-center text-xs text-mut">
+        {shown.approx && <span className="block">{shown.approx} · reference only</span>}
+        {t("buy.paidTo")} {look.maker.name}
+        {commerce.taxNote && <span className="block">{commerce.taxNote}</span>}
+      </p>
     </>
   );
 }
@@ -270,7 +274,7 @@ function HoldRing({ label, disabled, busy, onHeld, hint }: { label: string; disa
         onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); begin(); } }}
         onKeyUp={cancel}
         onContextMenu={(e) => e.preventDefault()}
-        className={`grad-cta relative h-14 w-full select-none overflow-hidden rounded-full text-white shadow-[0_12px_32px_-12px_rgba(139,92,246,.8)] touch-none transition-[transform,opacity] duration-300 [-webkit-touch-callout:none] ${disabled && !busy ? "opacity-50" : ""}`}
+        className={`grad-cta relative h-14 w-full select-none overflow-hidden rounded-full text-white shadow-[0_10px_24px_-12px_rgba(122,48,20,.55)] touch-none transition-[transform,opacity] duration-300 [-webkit-touch-callout:none] ${disabled && !busy ? "opacity-50" : ""}`}
         style={{ transform: `scale(${1 - progress * 0.03})`, transitionTimingFunction: SPRING }}
       >
         {/* Progress bar: a light fill sweeps across the button while it is held. */}

@@ -73,6 +73,10 @@ export function parentOf(href: string): string {
   const [a, b, c, d] = seg;
   switch (a) {
     case "looks":
+      return b ? "/muse" : "/";
+    case "muse":
+    case "shop":
+    case "l":
     case "signin":
     case "trust":
     case "bag":
@@ -84,6 +88,7 @@ export function parentOf(href: string): string {
       return "/";
     case "mirror":
       if (b === "ar") return "/mirror/3d";
+      if (b === "looks") return "/looks";
       if (b === "mr") return "/mirror/ar";
       return b ? "/mirror" : "/";
     case "orders":
@@ -95,7 +100,7 @@ export function parentOf(href: string): string {
     case "wardrobe":
       return b ? "/wardrobe" : "/";
     case "m":
-      return c ? `/m/${b}` : "/makers";
+      return c === "showroom" && d ? `/m/${b}/showroom` : c ? `/m/${b}` : "/makers";
     case "studio":
       if (!b) return "/";
       if (c === "products" && d) return `/studio/${b}/products`;

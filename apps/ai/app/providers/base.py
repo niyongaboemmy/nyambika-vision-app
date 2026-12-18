@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
+from ..pose import Person
+
 
 @dataclass
 class VTONResult:
@@ -20,6 +22,7 @@ class VTONResult:
     base_image: Image.Image | None = None
     edit_mask: np.ndarray | None = None
     garment_class: str | None = None
+    person: Person | None = None  # where the body is, when the model found it; otherwise guessed from the wall
 
 
 class VTONProvider(ABC):

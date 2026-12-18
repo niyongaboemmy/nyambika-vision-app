@@ -9,12 +9,13 @@ import {
   Module,
   NotFoundException,
   Post,
-  UploadedFile,
+  UploadedFiles,
   UseInterceptors,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
+import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import sharp from "sharp";
 import { z } from "zod";
 import { AiClient } from "../../common/ai.client";
 import { AuthUser, CurrentUser } from "../../common/auth";
@@ -23,12 +24,19 @@ import { PrismaService } from "../../common/prisma.service";
 import { StorageService } from "../../common/storage.service";
 import { parse } from "../../common/zod";
 import { serverEvent } from "../pilot/pilot.service";
+import { withOutline, withoutOutline } from "./outline";
+import { inStudio } from "./studio";
 import { clampPersona, personaSet } from "./personas";
+
+type Upload = { file?: Express.Multer.File[]; outline?: Express.Multer.File[] };
+const PhotoUpload = () =>
+  FileFieldsInterceptor([{ name: "file", maxCount: 1 }, { name: "outline", maxCount: 1 }], { limits: { fileSize: 10 * 1024 * 1024 } });
 
 interface TwinCheck {
   ok: boolean;
   checks: Record<string, { pass: boolean; note: string }>;
-  estimated_size: string;
+  /** Null when the arms hide the torso: no size rather than a wrong one. */
+  estimated_size: string | null;
   height_ratio: number;
 }
 
@@ -68,11 +76,23 @@ export class TwinService {
     return personaSet(this.storage.root).version;
   }
 
+  /** A clean outline from the gateway; undefined when it has no cut-out model or is busy failing. */
+  private async outline(photo: Buffer): Promise<Buffer | undefined> {
+    const upright = await sharp(photo).rotate().removeAlpha().png().toBuffer();
+    const r = await this.ai.post<{ mask_b64: string | null }>("/v1/person/cutout", { image_b64: upright.toString("base64") }).catch(() => null);
+    return r?.mask_b64 ? Buffer.from(r.mask_b64, "base64") : undefined;
+  }
+
   check(image: Buffer) {
     return this.ai.post<TwinCheck>("/v1/twin/check", { image_b64: image.toString("base64") });
   }
 
-  async create(userId: string, image: Buffer, mime: string, locale: string) {
+  async create(userId: string, photo: Buffer, type: string, locale: string, outline?: Buffer, virtual = false) {
+    const cut = await withOutline(photo, virtual ? outline : ((await this.outline(photo)) ?? outline));
+    const studio = cut.mime ? await inStudio(cut.image) : null;
+    if (virtual && !studio) throw new BadRequestException("This person could not be drawn");
+    const { image, mime = type } = studio ? { image: studio, mime: "image/png" } : cut;
+    const kind = virtual ? "VIRTUAL" : studio ? "STUDIO" : "PHOTO";
     const check = await this.check(image);
     if (!check.ok) {
       const failed = Object.values(check.checks).filter((c) => !c.pass).map((c) => c.note);
@@ -86,10 +106,23 @@ export class TwinService {
     const { iv, authTag } = await this.storage.putEncrypted(encPath, image);
     if (previous) await this.purge(previous.id);
     const twin = await this.prisma.twin.create({
-      data: { userId, version, encPath, iv, authTag, mime, size: check.estimated_size, checks: check.checks, consentId: consent.id },
+      data: { userId, version, encPath, iv, authTag, mime, kind, size: check.estimated_size, checks: check.checks, consentId: consent.id },
     });
     await serverEvent(this.prisma, "twin_created", userId, { count: version });
     return twin;
+  }
+
+  /** Same person, same consent, new surroundings. Nothing is removed unless the new picture is good. */
+  async toStudio(old: { id: string; userId: string; version: number; size: string | null; consentId: string }, photo: Buffer) {
+    const cut = await withOutline(await withoutOutline(photo), await this.outline(photo));
+    const image = cut.mime ? await inStudio(cut.image) : null;
+    const check = image && (await this.check(image));
+    if (!image || !check?.ok) return null;
+    const version = old.version + 1;
+    const encPath = `private/twins/${old.userId}/v${version}.enc`;
+    const { iv, authTag } = await this.storage.putEncrypted(encPath, image);
+    await this.purge(old.id);
+    return this.prisma.twin.create({ data: { userId: old.userId, version, encPath, iv, authTag, mime: "image/png", kind: "STUDIO", size: old.size ?? check.estimated_size, checks: check.checks, consentId: old.consentId } });
   }
 
   /** Remove twin bytes and every look rendered from it (storage + DB). */
@@ -120,27 +153,41 @@ export class TwinController {
     if (!t) return { twin: null };
     // Decrypt into a short-lived private copy only for the owner to preview.
     const previewPath = `private/twin-previews/${user.id}.png`;
-    await this.storage.put(previewPath, await this.storage.readEncrypted(t.encPath, t.iv, t.authTag));
+    await this.storage.put(previewPath, await withoutOutline(await this.storage.readEncrypted(t.encPath, t.iv, t.authTag)));
     return {
-      twin: { id: t.id, version: t.version, size: t.size, createdAt: t.createdAt, checks: t.checks, preview: this.storage.sign(previewPath, "twin") },
+      twin: { id: t.id, kind: t.kind, version: t.version, size: t.size, createdAt: t.createdAt, checks: t.checks, preview: this.storage.sign(previewPath, "twin") },
     };
   }
 
   /** Pre-flight capture checks; nothing is stored. */
   @Post("check")
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024 } }))
-  async check(@UploadedFile() file?: Express.Multer.File) {
+  @UseInterceptors(PhotoUpload())
+  async check(@UploadedFiles() up?: Upload) {
+    const file = up?.file?.[0];
     if (!file) throw new BadRequestException("Attach a photo");
-    return this.twins.check(file.buffer);
+    return this.twins.check((await withOutline(file.buffer, up?.outline?.[0]?.buffer)).image);
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024 } }))
-  async create(@CurrentUser() user: AuthUser, @Body() body: { consent?: string; locale?: string }, @UploadedFile() file?: Express.Multer.File) {
+  @UseInterceptors(PhotoUpload())
+  async create(@CurrentUser() user: AuthUser, @Body() body: { consent?: string; locale?: string; virtual?: string }, @UploadedFiles() up?: Upload) {
+    const file = up?.file?.[0];
     if (body.consent !== "true") throw new BadRequestException("Your explicit consent is needed to create a twin");
     if (!file || !/^image\/(png|jpe?g|webp)$/.test(file.mimetype)) throw new BadRequestException("Attach a PNG or JPEG photo");
-    const t = await this.twins.create(user.id, file.buffer, file.mimetype, body.locale ?? "en");
+    const t = await this.twins.create(user.id, file.buffer, file.mimetype, body.locale ?? "en", up?.outline?.[0]?.buffer, body.virtual === "true");
     return { id: t.id, version: t.version, size: t.size };
+  }
+
+  /** A twin from before the studio, made again from its own photo. Its looks go with the old picture. */
+  @Post("studio")
+  async studio(@CurrentUser() user: AuthUser) {
+    const t = await this.twins.current(user.id);
+    if (!t) throw new NotFoundException("No twin yet");
+    if (t.kind !== "PHOTO") return { id: t.id, version: t.version, size: t.size };
+    const photo = await this.storage.readEncrypted(t.encPath, t.iv, t.authTag);
+    const made = await this.twins.toStudio(t, photo);
+    if (!made) throw new BadRequestException("This photo can't be cut out cleanly. Take a new one.");
+    return { id: made.id, version: made.version, size: made.size };
   }
 
   /** Synthetic persona twin for testing without a real person (plan §4.6). */

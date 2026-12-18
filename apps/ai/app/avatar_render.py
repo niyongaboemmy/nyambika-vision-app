@@ -17,6 +17,12 @@ FILL = np.array([0.6, 0.2, 0.5])
 FILL = FILL / np.linalg.norm(FILL)
 
 
+def normals(positions, tris):
+    from .avatar_body import normals as body_normals
+
+    return body_normals(positions, tris)
+
+
 def render(layers: list[dict], size=(480, 720), yaw_deg: float = 18.0, quality: int = 82) -> bytes:
     """layers: [{positions (N,3), tris (M,3), colour (3,) sRGB 0..1 | face_colours (M,3), two_sided}]"""
     W, Hh = size[0] * 2, size[1] * 2
@@ -35,11 +41,17 @@ def render(layers: list[dict], size=(480, 720), yaw_deg: float = 18.0, quality: 
         ln = np.linalg.norm(n, axis=1, keepdims=True)
         n = n / np.where(ln == 0, 1, ln)
         facing = n[:, 2] > 0
+        # Light with the surface's smooth normals (as the 3D viewer does), so small faces do not show as facets.
+        vn = normals(p, t)
+        soft = vn[t].mean(axis=1)
+        sn = np.linalg.norm(soft, axis=1, keepdims=True)
+        soft = np.where(sn > 1e-6, soft / np.where(sn > 1e-6, sn, 1), n)
         if lay.get("two_sided"):
-            n = np.where(facing[:, None], n, -n)
+            n = np.where(soft[:, 2:3] > 0, soft, -soft)
             keep = np.ones(len(t), dtype=bool)
         else:
             keep = facing
+            n = soft
         lam = 0.32 + 0.62 * np.clip(n @ KEY, 0, 1) + 0.18 * np.clip(n @ FILL, 0, 1)
         col = lay["face_colours"] if "face_colours" in lay else np.tile(np.asarray(lay["colour"]), (len(t), 1))
         rgb = np.clip(col * lam[:, None], 0, 1)
@@ -72,7 +84,7 @@ def render(layers: list[dict], size=(480, 720), yaw_deg: float = 18.0, quality: 
 
 
 def body_layers(body) -> list[dict]:
-    from .avatar_body import BODYSUIT, EYES, HAIR, SHOES
+    from .avatar_body import group_colour
 
-    colours = {"skin": body.skin_srgb, "suit": BODYSUIT, "hair": HAIR, "eyes": EYES, "shoes": SHOES}
-    return [{"positions": body.positions, "tris": tris.astype(np.int64), "colour": np.asarray(colours[k])} for k, tris in body.groups.items()]
+    return [{"positions": body.positions, "tris": t.astype(np.int64), "face_colours": group_colour(body, k) * body.tint[t].mean(axis=1)}
+            for k, t in body.groups.items()]

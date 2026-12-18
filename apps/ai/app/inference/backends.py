@@ -15,6 +15,9 @@ from .pool import PoolClient
 from .router import Router
 
 
+MODEL_HEIGHT = 864  # the try-on model works at 576 x 864
+
+
 def _resize_to(img: Image.Image, size: tuple[int, int]) -> Image.Image:
     return img if img.size == size else img.resize(size, Image.LANCZOS)
 
@@ -30,7 +33,10 @@ def register_defaults(router: Router, pool: PoolClient | None) -> Router:
         return get_provider(os.environ.get("HOSTED_VTON_PROVIDER", "local-compositor")).generate(
             p["twin"], p["garment"], p["category"], p["tier"], p.get("frame"))
 
-    router.register("tryon", "hosted", hosted_tryon)
+    # A pasted cut-out is no stand-in for a generated picture: with a model server connected, the compositor steps in
+    # only when named. Otherwise the render fails, is not cached, and runs again on the next try.
+    if pool is None or os.environ.get("HOSTED_VTON_PROVIDER"):
+        router.register("tryon", "hosted", hosted_tryon)
 
     # ── stt ──────────────────────────────────────────────────────────────────
     def hosted_stt(p: dict[str, Any]):
@@ -66,16 +72,22 @@ def register_defaults(router: Router, pool: PoolClient | None) -> Router:
 
     def pool_tryon(p: dict[str, Any]):
         from ..config import TIER_HEIGHT
+        from ..garment import resolve_category
+        from ..pose import person
+        from ..providers.generated import settle
+        from ..sleeves import clean
 
         twin = p["twin"].convert("RGB")
-        h = TIER_HEIGHT.get(p["tier"], 512)
+        h = max(MODEL_HEIGHT, TIER_HEIGHT.get(p["tier"], 512))  # never hand the model less than it can use
         twin = twin.resize((round(twin.width * h / twin.height), h), Image.LANCZOS)
-        img, meta = pool.vton(twin, p["garment"].convert("RGBA"),
-                              {"category": p["category"], "tier": p["tier"], "frame": list(p["frame"]) if p.get("frame") else None})
-        img = _resize_to(img.convert("RGB"), twin.size)
-        box = tuple(meta["subject_box"]) if meta.get("subject_box") else None
-        return VTONResult(image=img, garment_alpha=None, subject_box=box, twin_resized=twin,
-                          model_version=str(meta.get("model_version", "pool")))
+        garment = clean(p["garment"].convert("RGBA"))  # as worn: no mannequin, stand or open placket
+        cls, _ = resolve_category(p["category"], garment)
+        img, meta = pool.vton(twin, garment, {"category": p["category"], "class": cls, "tier": p["tier"],
+                                              "frame": list(p["frame"]) if p.get("frame") else None})
+        who = person(meta.get("pose"), twin.size)
+        img, worn, bare, box = settle(twin, _resize_to(img.convert("RGB"), twin.size), garment, who)
+        return VTONResult(image=img, garment_alpha=worn, subject_box=box, twin_resized=twin, edit_mask=bare,
+                          garment_class=cls, person=who, model_version=str(meta.get("model_version", "pool")))
 
     def pool_stt(p: dict[str, Any]):
         from ..stt import OpenAICompatibleAdapter

@@ -3,8 +3,9 @@
 /** Wallet entry and order money for regional checkout (E40/E41), split from region.tsx (JS budget pass). */
 
 import { formatMoney } from "@nyambika/contracts/money";
-import { normalizePhone, REGIONS, WALLET_LABEL, type Wallet } from "@nyambika/contracts/region-data";
+import { REGIONS, WALLET_LABEL, type Wallet } from "@nyambika/contracts/region-data";
 import { useEffect, useState } from "react";
+import { PhoneField } from "@/components/phone-field";
 import { Button, Chip } from "@/components/ui";
 import { api } from "@/lib/api";
 import { COUNTRY_NAMES, type Commerce, type OrderMoney } from "@/lib/region";
@@ -17,11 +18,10 @@ const WALLET_DOT: Record<Wallet, string> = { MTN_MOMO: "#ffcb05", AIRTEL_MONEY: 
 /** Pay-with chips + the payer's wallet number for the maker's country. Shared by the Maker Space sheet and Looks hold-to-buy. */
 export function WalletPhone<M extends Wallet | "CARD">({ commerce, methods, method, onMethod, phone, onPhone }: { commerce: Commerce; methods: readonly M[]; method: M | undefined; onMethod: (m: M) => void; phone: string; onPhone: (p: string) => void }) {
   const { t } = useSession();
-  const phoneCheck = method && method !== "CARD" ? normalizePhone(phone, commerce.region) : null;
   return (
-    <>
+    <div className="space-y-2.5">
       <fieldset>
-        <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">{t("region.payWith")}</legend>
+        <legend className="sr-only">{t("region.payWith")}</legend>
         <div className="flex flex-wrap gap-2">
           {methods.map((m) => (
             <Chip key={m} active={method === m} onClick={() => onMethod(m)}>{m === "CARD" ? <><Icon name="wallet" className="size-4" /> {t("region.card")}</> : <><span aria-hidden className="size-2.5 rounded-full" style={{ background: WALLET_DOT[m as Wallet] }} /> {WALLET_LABEL[m as Wallet]}</>}</Chip>
@@ -30,14 +30,28 @@ export function WalletPhone<M extends Wallet | "CARD">({ commerce, methods, meth
         {!methods.length && <p className="text-sm text-gold">This maker takes orders on WhatsApp for now.</p>}
       </fieldset>
       {method && method !== "CARD" && (
-        <div>
-          <label htmlFor="payer" className="text-xs font-semibold text-mut">{WALLET_LABEL[method as Wallet]} number ({REGIONS[commerce.region].name})</label>
-          <input id="payer" inputMode="tel" value={phone} onChange={(e) => onPhone(e.target.value)} placeholder={commerce.phoneExample} aria-invalid={phone.length > 3 && !phoneCheck?.ok} className="glass mt-1 h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
-          {phone.length > 3 && phoneCheck && !phoneCheck.ok && <p className="mt-1 text-xs text-gold">{phoneCheck.message}</p>}
-        </div>
+        <PhoneField label={`${WALLET_LABEL[method as Wallet]} · ${REGIONS[commerce.region].name}`} value={phone} onChange={onPhone} country={commerce.region} />
       )}
-    </>
+    </div>
   );
+}
+
+/** Pickup option: the short word on screen, the place in its name and tooltip. */
+export function PickupChip({ sector, active, onClick }: { sector: string; active: boolean; onClick: () => void }) {
+  const { t } = useSession();
+  return (
+    <Chip active={active} onClick={onClick}>
+      <Icon name="store" className="size-4" />
+      <span title={`Pickup in ${sector}`}><span aria-hidden>{t("bag.pickup")}</span><span className="sr-only">Pickup in {sector}</span></span>
+    </Chip>
+  );
+}
+
+/** Discount code: a link until someone has one. */
+export function CodeField({ code, onCode }: { code: string; onCode: (c: string) => void }) {
+  const [open, setOpen] = useState(Boolean(code));
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="hit press inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-accent"><Icon name="tag" className="size-4" /> Add discount code</button>;
+  return <input autoFocus value={code} onChange={(e) => onCode(e.target.value.toUpperCase())} placeholder="Discount code" aria-label="Discount code" maxLength={24} className="field uppercase" />;
 }
 
 export interface CheckoutResult {
@@ -93,7 +107,7 @@ export function OrderMoneyPanel({ money: m, payee, onChange }: { money: OrderMon
           <p className="text-xs text-mut">Dev simulator: this is what the {m.methodLabel} prompt on {m.payment?.ref.startsWith("MPESA") ? "the Safaricom" : "the"} phone asks.</p>
           <p className="mt-2 text-sm">Pay <b>{m.total}</b> to <b>{payee}</b>?</p>
           <div className="mt-2 flex gap-2">
-            <input aria-label={`${m.methodLabel} PIN`} inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="PIN" className="h-11 w-24 rounded-xl bg-black/30 px-3 font-mono text-white outline-none" />
+            <input aria-label={`${m.methodLabel} PIN`} inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="PIN" className="field w-24 font-mono" />
             <Button className="min-h-11 flex-1" disabled={busy || pin.length < 4} onClick={() => decide(true)}>Approve</Button>
             <Button variant="glass" className="min-h-11" disabled={busy} onClick={() => decide(false)}>Decline</Button>
           </div>

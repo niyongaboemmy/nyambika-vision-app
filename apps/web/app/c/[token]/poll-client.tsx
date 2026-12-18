@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LogoMark } from "@/components/logo";
 import { Button, ErrorNote, Sheet } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeLeft, type PollMeta, type PublicPoll, type Snapshot } from "@/lib/social";
@@ -65,11 +66,11 @@ export function PollClient({ token, meta }: { token: string; meta: PollMeta }) {
     return (
       <main className="aurora mx-auto grid min-h-dvh w-full max-w-[480px] place-items-center px-6 text-center">
         <div>
-          <span className="orb mx-auto mb-5 block size-16 rounded-full opacity-80" />
+          <LogoMark className="mx-auto mb-5 size-16" />
           <h1 className="font-display text-3xl font-black">{state === "REVOKED" ? "Taken down" : "This poll has closed"}</h1>
           <p className="mt-2 text-txt/80">“{poll?.question ?? meta.question}”</p>
           <p className="mt-2 text-sm text-mut">{state === "REVOKED" ? "The owner removed these previews." : "Polls close by themselves"}</p>
-          <Link href="/" className="grad-cta mt-6 inline-flex min-h-12 items-center rounded-2xl px-6 font-semibold">See looks on you · Nyambika</Link>
+          <Link href="/" className="grad-cta mt-6 inline-flex min-h-12 items-center rounded-full px-6 font-semibold">See looks on you · Nyambika</Link>
         </div>
       </main>
     );
@@ -80,29 +81,30 @@ export function PollClient({ token, meta }: { token: string; meta: PollMeta }) {
   const current = options[index] ?? options[0];
 
   return (
-    <main className="aurora relative mx-auto min-h-dvh w-full max-w-[480px] overflow-x-hidden pb-28">
+    <main className="aurora relative mx-auto min-h-dvh w-full max-w-[480px] overflow-x-hidden pb-28 md:max-w-[760px] lg:max-w-[1120px] lg:[background:none]!">
       <header className="px-5 pt-[max(env(safe-area-inset-top),18px)] text-center">
-        <h1 className="font-display text-[28px] font-black leading-tight">{t("circle.title")}</h1>
+        <h1 className="font-display text-[28px] font-black leading-tight lg:mt-6 lg:text-[40px]">{t("circle.title")}</h1>
         <p className="mt-1 text-[17px] text-txt/90">“{meta.question}”</p>
         <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1 text-xs text-txt/80">
           <span className="size-2 animate-pulse rounded-full bg-mint" aria-hidden /> Live · {poll ? `${poll.total} vote${poll.total === 1 ? "" : "s"}` : "…"} · {timeLeft(poll?.expiresAt ?? meta.expiresAt)}
         </p>
       </header>
 
-      <div ref={rail} className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[12%]" aria-label="Looks to vote on">
+      <div ref={rail} className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[12%] lg:mt-8 lg:justify-center lg:gap-5 lg:px-0" aria-label="Looks to vote on">
         {options.map((o, i) => {
           const chosen = mine === o.id;
           return (
             <button
               key={o.id}
               type="button"
-              onClick={() => (i === index ? vote(o.id) : scrollTo(i))}
+              // Desktop shows every look at once (nothing to scroll), so a click there is always the vote.
+              onClick={() => (i === index || (rail.current && rail.current.scrollWidth <= rail.current.clientWidth) ? vote(o.id) : scrollTo(i))}
               aria-label={`${chosen ? "Your vote: " : "Vote for "}${o.label}`}
               aria-pressed={chosen}
-              className={`relative shrink-0 snap-center overflow-hidden rounded-[32px] border bg-[#15131b] text-left transition duration-300 ${chosen ? "border-gold shadow-[0_0_40px_rgba(242,184,75,.35)]" : "border-transparent"} ${i === index ? "" : "scale-[.94] opacity-70"}`}
+              className={`relative shrink-0 snap-center overflow-hidden rounded-[32px] border bg-[#15131b] text-left transition duration-300 ${chosen ? "border-gold shadow-[0_0_40px_rgba(242,184,75,.35)]" : "border-transparent"} ${i === index ? "" : "scale-[.94] opacity-70 lg:scale-100 lg:opacity-100"}`}
             >
               {/* Exact look ratio, so the AI-preview stamp at the bottom is never cropped or covered. */}
-              <span className="relative block aspect-[9/16] h-[min(50vh,470px)] max-w-[72vw]">
+              <span className="relative block aspect-[9/16] h-[min(50vh,470px)] max-w-[72vw] lg:h-auto lg:w-[240px]">
                 <img src={o.image} alt={`${o.label} look, AI preview`} className="h-full w-full object-cover" loading={i < 2 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} decoding="async" />
                 {burst === o.id && <span className="pointer-events-none absolute inset-0 grid place-items-center text-8xl animate-rise drop-shadow-[0_0_30px_rgba(242,184,75,.9)]" aria-hidden><Icon name="heart" className="size-24 text-gold" filled /></span>}
                 {chosen && <span className="absolute right-3 top-3 rounded-full bg-gold px-3 py-1 text-xs font-black text-ink">{t("circle.yourVote")} ✓</span>}
@@ -121,29 +123,29 @@ export function PollClient({ token, meta }: { token: string; meta: PollMeta }) {
         })}
       </div>
 
-      <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
+      <div className="mt-3 flex justify-center gap-1.5 lg:hidden" aria-hidden>
         {options.map((o, i) => <span key={o.id} className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-gold" : "w-1.5 bg-white/30"}`} />)}
       </div>
 
-      <div className="mt-4 px-5">
+      <div className="mt-4 px-5 lg:mx-auto lg:w-full lg:max-w-[480px]">
         <ErrorNote error={error} />
         {!poll ? (
           <div className="skeleton h-12 rounded-2xl" />
         ) : !mine ? (
           <>
-            <Button className="w-full" disabled={busy} onClick={() => vote(current.id)}>{t("circle.voteFor")} {current.label}</Button>
-            <p className="mt-2 text-center text-xs text-mut">{t("circle.hint")}</p>
+            <Button className="w-full lg:hidden" disabled={busy} onClick={() => vote(current.id)}>{t("circle.voteFor")} {current.label}</Button>
+            <p className="mt-2 text-center text-xs text-mut lg:hidden">{t("circle.hint")}</p>
           </>
         ) : (
           <div className="flex gap-2">
             <Button className="flex-1" variant="glass" onClick={() => setNote(true)}><Icon name="chat" className="size-5" /> {poll.myVote?.comment ? "Edit your comment" : t("circle.addComment")}</Button>
-            {current.id !== mine && <Button variant="glass" disabled={busy} onClick={() => vote(current.id)}>Switch to {current.label}</Button>}
+            {current.id !== mine && <Button className="lg:hidden" variant="glass" disabled={busy} onClick={() => vote(current.id)}>Switch to {current.label}</Button>}
           </div>
         )}
       </div>
 
       {poll && poll.comments.length > 0 && (
-        <section className="mt-6 space-y-2.5 px-5" aria-label="Comments" aria-live="polite">
+        <section className="mt-6 space-y-2.5 px-5 lg:mx-auto lg:max-w-[560px]" aria-label="Comments" aria-live="polite">
           {poll.comments.map((c) => <Bubble key={c.id} c={c} />)}
         </section>
       )}
@@ -193,12 +195,12 @@ function CommentSheet({ open, onClose, initial, onSend, busy }: { open: boolean;
           <ReactionPicker value={emoji} onChange={setEmoji} />
         </fieldset>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-widest text-mut">Your name (optional)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="e.g. Grace" className="glass mt-1.5 h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+          <span className="field-label">Your name (optional)</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="e.g. Grace" className="field mt-2" />
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-widest text-mut">Comment (optional)</span>
-          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={140} placeholder="Indigo! So elegant" className="glass mt-1.5 h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+          <span className="field-label">Comment (optional)</span>
+          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={140} placeholder="Indigo! So elegant" className="field mt-2" />
         </label>
         <Button className="w-full" disabled={busy || (!comment.trim() && !name.trim() && !emoji)}>Send</Button>
       </form>

@@ -31,6 +31,8 @@ MODEL_VERSION = "wrap-fit@1.0"
 FULL = {"dress", "umushanana", "kitenge", "gown", "bridal", "wrap"}
 TOPS = {"shirt", "top", "blouse", "jacket", "suit"}
 BOTTOMS = {"skirt"}
+# What the twin wears besides the garment being tried on.
+BASE_OUTFIT = {"full": ("bare_shoulders",), "top": ("bare_shoulders", "trousers"), "bottom": ("tee",)}
 BASE_EASE = {"full": 0.02, "top": 0.018, "bottom": 0.016}
 EASE_STEP = 0.013  # metres of ease per size step
 MIN_CLEARANCE = 0.005

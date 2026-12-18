@@ -1,6 +1,7 @@
 import sharp, { type OverlayOptions } from "sharp";
 import { escapeXml } from "../circle/watermark";
 import { encodeQr } from "./qr";
+import { brandMark } from "../../common/brand";
 
 /** Social kit cards (FR-PHO-07): story 1080×1920 and square 1080×1080, server-rendered with sharp. */
 export const PROMO_FORMATS = { story: { w: 1080, h: 1920 }, square: { w: 1080, h: 1080 } } as const;
@@ -151,7 +152,8 @@ export async function renderPromo(p: PromoInput): Promise<Buffer> {
   <rect width="100%" height="100%" fill="url(#g)"/>
   <rect width="100%" height="100%" fill="url(#k)"/>
   <rect y="${H * 0.4}" width="100%" height="${H * 0.6}" fill="url(#s)"/>
-  <text x="${L.textX}" y="${L.brandY}" font-family="${FONT}" font-weight="900" font-size="${story ? 38 : 20}" letter-spacing="${story ? 6 : 3}" fill="#fff" fill-opacity=".92">NYAMBIKA · MAKER SPACE</text>
+  ${brandMark(L.textX, L.brandY - (story ? 38 : 20), story ? 48 : 26)}
+  <text x="${L.textX + (story ? 64 : 34)}" y="${L.brandY}" font-family="${FONT}" font-weight="900" font-size="${story ? 38 : 18}" letter-spacing="${story ? 6 : 2}" fill="#fff" fill-opacity=".92">NYAMBIKA · MAKER SPACE</text>
   <text x="${L.textX}" y="${L.nameY}" font-family="${FONT}" font-weight="900" font-size="${L.nameSize}" fill="#fff">${x(story ? name : (wrap(p.pageName, 17, 1)[0] ?? ""))}</text>
   ${L.title.map((l, i) => `<text x="${L.textX}" y="${L.titleY + i * lineH}" font-family="${FONT}" font-weight="900" font-size="${L.tSize}" fill="#fff">${x(l)}</text>`).join("")}
   <rect x="${L.textX}" y="${priceY - L.pill.h + (story ? 20 : 16)}" rx="${L.pill.h / 2}" width="${L.pill.w}" height="${L.pill.h}" fill="#fff"/>

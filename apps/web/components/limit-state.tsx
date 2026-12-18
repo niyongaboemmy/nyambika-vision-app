@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { describeError, formatCountdown, recallFriendly, type Described } from "@/lib/api-errors";
 import { useSession } from "@/lib/session";
 import { askSignIn } from "@/lib/auth-ask";
+import { TryOnPay } from "@/components/tryon-pay";
 import { DetourLink } from "@/components/detour-link";
 
 type Tone = "dark" | "light";
@@ -48,10 +49,12 @@ const ICON: Partial<Record<Described["kind"], IconName>> = {
   consent: "lock",
   rate: "hourglass",
   pilot: "ticket",
+  audience: "person",
   gate: "shield",
   payment: "phone",
   offline: "signal",
   auth: "user",
+  "tryon-pay": "hanger",
 };
 
 export function LimitState({
@@ -112,7 +115,7 @@ export function LimitState({
   const sub = dark ? "text-mut" : "text-cocoa-2";
   const primary = dark ? "grad-cta text-white" : "bg-terra text-white";
   const secondary = dark ? "glass text-white" : "bg-white text-cocoa shadow-e1";
-  const btn = "inline-flex min-h-11 items-center justify-center rounded-2xl px-4 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50";
+  const btn = "inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50";
 
   async function grant() {
     if (!d?.purpose) return;
@@ -149,10 +152,12 @@ export function LimitState({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
+        {d.kind === "tryon-pay" && <TryOnPay priceRwf={d.priceRwf ?? 0} onPaid={onRetry} />}
+        {d.kind === "audience" && <Link href="/mirror/3d" className={`${btn} ${primary}`}>{t("wears.mine")}</Link>}
         {d.kind === "daily-cap" && (
           <>
-            <Link href="/saved" className={`${btn} ${primary}`}>{t("err.cap.saved")}</Link>
+            <Link href="/looks" className={`${btn} ${primary}`}>{t("err.cap.saved")}</Link>
             <Link href="/wardrobe" className={`${btn} ${secondary}`}>{t("err.cap.wardrobe")}</Link>
             <Link href="/makers" className={`${btn} ${secondary}`}>{t("err.cap.makers")}</Link>
           </>

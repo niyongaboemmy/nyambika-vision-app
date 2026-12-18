@@ -59,7 +59,7 @@ export default function TailorOrder() {
   return (
     <div className="space-y-4">
       <DeskNav pageId={page.id} />
-      <Link href={`/studio/${page.id}/tailor`} className="st-press -my-2 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1 text-sm font-semibold text-stone-600 hover:text-stone-900">
+      <Link href={`/studio/${page.id}/tailor`} className="st-press -my-2 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-sm font-semibold text-stone-600 hover:text-stone-900">
         <Icon name="back" className="size-4" /> All custom orders
       </Link>
 
@@ -173,7 +173,7 @@ function Timeline({ events }: { events: CustomOrderView["events"] }) {
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="font-bold">Timeline</h3>
         {list.length > TIMELINE_PREVIEW && (
-          <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="st-press -my-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-stone-600 hover:text-stone-900">
+          <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="st-press -my-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-semibold text-stone-600 hover:text-stone-900">
             {all ? "Show less" : `Show all ${list.length}`}
             <Icon name="chevron" className={`size-3.5 transition-transform ${all ? "-rotate-90" : "rotate-90"}`} />
           </button>

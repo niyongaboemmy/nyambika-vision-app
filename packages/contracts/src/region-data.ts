@@ -59,21 +59,45 @@ export function normalizePhone(input: string, country: RegionCode): PhoneResult 
 }
 
 /**
- * Sign-in phone (hardening pass 1, E41). A national number is read for the chosen country (the sign-in
- * country selector, else Rwanda) and validated with that country's rules; a full international number
- * (+… / 00…) wins over the selector. Rwanda keeps its original lenient reading (07… → +250…), so every
- * existing account signs in exactly as before.
+ * Sign-in phone (hardening pass 1, E41). A national number is read for the chosen country (the sign-in country
+ * selector, else Rwanda) and checked with that country's rules; a full international number (+… / 00…) wins over the
+ * selector. A code is only sent to a number that can exist: no SMS is paid for a typing mistake.
  */
 export function signInPhone(input: string, country: RegionCode = "RW"): PhoneResult {
   const raw = input.trim().replace(/[\s\-().]/g, "");
-  const intl = /^(\+|00)/.test(raw);
-  const digits = raw.replace(/^(\+|00)/, "").replace(/\D/g, "");
-  const target = intl ? (REGION_CODES.find((c) => digits.startsWith(REGIONS[c].dialCode)) ?? null) : country;
-  if (target && target !== "RW") return normalizePhone(intl ? `+${digits}` : raw, target);
-  // Rwanda (and numbers outside the EAC regions): the original normalisation, unchanged.
-  const e164 = digits.startsWith("250") ? `+${digits}` : digits.startsWith("07") ? `+250${digits.slice(1)}` : `+${digits}`;
-  if (!/^\+[0-9]{9,15}$/.test(e164)) return { ok: false, message: `${REGIONS.RW.name} numbers look like ${REGIONS.RW.phoneExample}` };
-  return { ok: true, e164, country: target ?? country };
+  if (!/^(\+|00)/.test(raw)) return normalizePhone(raw, country);
+  const digits = raw.replace(/^(\+|00)/, "");
+  const target = REGION_CODES.find((c) => digits.startsWith(REGIONS[c].dialCode));
+  if (target) return normalizePhone(`+${digits}`, target);
+  // Outside the EAC regions: the general shape of an international number.
+  if (!/^[1-9]\d{8,14}$/.test(digits)) return { ok: false, message: `${REGIONS[country].name} numbers look like ${REGIONS[country].phoneExample}` };
+  return { ok: true, e164: `+${digits}`, country };
+}
+
+export type PhoneProblem = "empty" | "short" | "long" | "prefix";
+
+/** A number while it is being typed: how it reads, and what is wrong with it (`short` is only a fault once they leave). */
+export function readPhone(input: string, country: RegionCode): { country: RegionCode; text: string; problem: PhoneProblem | null; missing: number; e164: string | null } {
+  const raw = input.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "").replace(/^00/, "+");
+  let digits = raw;
+  if (raw.startsWith("+")) {
+    const c = REGION_CODES.find((k) => raw.startsWith(`+${REGIONS[k].dialCode}`));
+    if (!c) {
+      const r = signInPhone(raw, country);
+      return { country, text: raw.slice(0, 16), problem: r.ok ? null : "short", missing: 0, e164: r.ok ? r.e164 : null };
+    }
+    country = c;
+    digits = raw.slice(REGIONS[c].dialCode.length + 1);
+  } else if (raw.startsWith(REGIONS[country].dialCode) && raw.length > 9) digits = raw.slice(REGIONS[country].dialCode.length);
+  const zero = digits.startsWith("0");
+  const nsn = digits.replace(/^0/, "");
+  const head = zero ? 4 : 3;
+  const text = [digits.slice(0, head), digits.slice(head, head + 3), digits.slice(head + 3)].filter(Boolean).join(" ");
+  const r = normalizePhone(nsn, country);
+  // Could more digits still make it right? Try the digits typed so far with every ending the rule can see.
+  const fits = nsn.length >= 9 ? r.ok : Array.from({ length: 100 }, (_, i) => String(i).padStart(2, "0")).some((x) => normalizePhone((nsn + x + "0000000").slice(0, 9), country).ok);
+  const problem = !nsn ? "empty" : nsn.length > 9 ? "long" : !fits ? "prefix" : nsn.length < 9 ? "short" : null;
+  return { country, text, problem, missing: Math.max(0, 9 - nsn.length), e164: r.ok ? r.e164 : null };
 }
 
 /** Country of an E.164 number among the supported EAC regions. */

@@ -51,7 +51,8 @@ export default function BagPage() {
   return (
     <Screen>
       <TopBar back="/" title={t("bag.title")} />
-      <main className="space-y-4 px-4 pb-40">
+      <div className={groups.length ? "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8" : ""}>
+      <main className="space-y-4 px-4 pb-40 lg:px-0 lg:pb-16">
         <ErrorNote error={error} />
         {bag === null ? (
           <div className="space-y-3" aria-busy="true">
@@ -88,6 +89,7 @@ export default function BagPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{l.title}</p>
                         <p className="truncate text-xs text-mut">{l.colourName} · size {l.size}{l.madeToOrder ? " · tailor-made" : ""}</p>
+                        {l.giftFor && <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-accent"><Icon name="gift" className="size-3.5" />{t("gift.forLine").replace("{name}", l.giftFor)}</p>}
                         <p className="text-sm">{rwf(l.unitPriceRwf)}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1 rounded-2xl bg-white/10 p-1" role="group" aria-label={`Quantity of ${l.title}`}>
@@ -113,16 +115,25 @@ export default function BagPage() {
       </main>
 
       {groups.length > 0 && (
-        <footer className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
-          <div className="flex items-center gap-3 rounded-3xl bg-ink-2/95 p-3 shadow-[0_-10px_40px_rgba(0,0,0,.55)] backdrop-blur-xl">
-            <div className="min-w-0 flex-1 pl-1">
+        <footer className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 md:max-w-[760px] lg:sticky lg:bottom-auto lg:top-24 lg:mx-0 lg:p-0">
+          <div className="flex items-center gap-3 rounded-3xl bg-ink-2/95 p-3 shadow-[0_-10px_40px_rgba(0,0,0,.55)] backdrop-blur-xl lg:flex-col lg:items-stretch lg:gap-5 lg:bg-surface-2 lg:p-6 lg:shadow-e2">
+            <dl className="hidden space-y-2.5 text-sm lg:block">
+              {groups.map((g) => (
+                <div key={g.key} className="flex items-baseline justify-between gap-3">
+                  <dt className="min-w-0 truncate text-mut">{g.pageName}</dt>
+                  <dd className="tabular shrink-0 font-semibold">{rwf(g.subtotalRwf + fee(g))}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="min-w-0 flex-1 pl-1 lg:pl-0">
               <p className="text-xs text-mut">{t("bag.total")} · {bag?.count} items</p>
-              <p className="font-display text-xl font-black">{rwf(total)}</p>
+              <p className="font-display text-xl font-black lg:text-3xl">{rwf(total)}</p>
             </div>
             <Button disabled={blocked} onClick={() => { setCheckout(true); track("buy_sheet_opened", { source: "bag", count: bag?.count ?? 0 }); }}>{t("bag.checkout")} →</Button>
           </div>
         </footer>
       )}
+      </div>
 
       {bag && (
         <CheckoutSheet
@@ -206,17 +217,17 @@ function CheckoutSheet({ open, onClose, groups, delivery, total, onDone }: {
   return (
     <Sheet open={open} onClose={() => !busy && onClose()}>
       <h2 className="font-display text-2xl font-black">{t("bag.checkout")}</h2>
-      <div className="mt-4 max-h-[60dvh] space-y-4 overflow-y-auto pb-1">
+      <div className="mt-4 space-y-5">
         {needsAddress && (
           <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">{t("bag.address")}</legend>
+            <legend className="field-label">{t("bag.address")}</legend>
             <div className="flex flex-wrap gap-2">
               {addresses?.map((a) => <Chip key={a.id} active={addressId === a.id} onClick={() => setAddressId(a.id)}><Icon name="pin" className="size-4" /> {a.label} · {a.address.slice(0, 22)}</Chip>)}
               {addresses && addresses.length > 0 && <Chip active={addressId === "new"} onClick={() => setAddressId("new")}><Icon name="plus" className="size-4" /> {t("bag.newAddress")}</Chip>}
             </div>
             {addressId === "new" && (
               <>
-                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. KG 7 Ave, Kacyiru" aria-label={t("bag.address")} className="glass h-12 w-full rounded-2xl px-4 outline-none placeholder:text-white/40" />
+                <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. KG 7 Ave, Kacyiru" aria-label={t("bag.address")} className="field" />
                 <label className="flex min-h-11 items-center gap-2 text-sm text-mut">
                   <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} className="size-4 accent-[#f2b84b]" />
                   {t("bag.saveAddress")}
@@ -226,7 +237,7 @@ function CheckoutSheet({ open, onClose, groups, delivery, total, onDone }: {
           </fieldset>
         )}
         <fieldset>
-          <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">{t("bag.wallet")}</legend>
+          <legend className="field-label">{t("bag.wallet")}</legend>
           <div className="flex flex-wrap gap-2">
             <Chip active={wallet === "MTN_MOMO"} onClick={() => setWallet("MTN_MOMO")}><span aria-hidden className="size-2.5 rounded-full bg-[#ffcc00]" /> MTN MoMo · {me?.phone.slice(-4).padStart(8, "•")}</Chip>
             <Chip active={wallet === "AIRTEL_MONEY"} onClick={() => setWallet("AIRTEL_MONEY")}><span aria-hidden className="size-2.5 rounded-full bg-[#e40000]" /> Airtel Money</Chip>

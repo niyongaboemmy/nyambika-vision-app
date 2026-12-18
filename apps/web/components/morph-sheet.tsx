@@ -11,12 +11,7 @@ import { api, rwf } from "@/lib/api";
 import type { Look } from "@/lib/looks";
 import { useSession } from "@/lib/session";
 import { hueColour, type MorphRenderView, type MorphTemplateView } from "@/lib/tailor";
-
-const templates = new Map<string, Promise<MorphTemplateView | null>>();
-function loadTemplate(productId: string) {
-  if (!templates.has(productId)) templates.set(productId, api<MorphTemplateView>(`/morph/templates/${productId}`).catch(() => null));
-  return templates.get(productId)!;
-}
+import { loadTemplate, useMorphTemplate } from "@/lib/morph";
 
 /**
  * Right-rail action on a look (E23/E24): "Morph" on tailor templates, "Sew" on any other
@@ -53,6 +48,12 @@ export function MorphRail({ look }: { look: Look }) {
   );
 }
 
+/** The designer on its own, for the garment page: colour, length and sleeves on the shopper's look, priced live. */
+export function MorphStudio({ look, onClose }: { look: Look; onClose: () => void }) {
+  const tpl = useMorphTemplate(look.product.id);
+  return tpl?.customizable ? <MorphSheet look={look} tpl={tpl} onClose={onClose} /> : null;
+}
+
 const LABEL: Record<string, string> = { mini: "Mini", knee: "Knee", midi: "Midi", maxi: "Maxi", sleeveless: "None", short: "Short", elbow: "Elbow", long: "Long" };
 
 function MorphSheet({ look, tpl, onClose }: { look: Look; tpl: MorphTemplateView; onClose: () => void }) {
@@ -83,14 +84,18 @@ function MorphSheet({ look, tpl, onClose }: { look: Look; tpl: MorphTemplateView
     const timer = setTimeout(async () => {
       try {
         let r = await api<MorphRenderView>("/morph/preview", { method: "POST", json: { productId: tpl.productId, variantId, spec } });
-        for (let i = 0; i < 80 && my === seq.current && !["DELIVERED", "WITHHELD", "FAILED"].includes(r.status); i++) {
-          await new Promise((ok) => setTimeout(ok, 450));
+        // A render takes seconds on a GPU but a few minutes on the interim Mac host: wait up to 5 min, polling gently.
+        const until = Date.now() + 300_000;
+        for (let i = 0; Date.now() < until && my === seq.current && !["DELIVERED", "WITHHELD", "FAILED"].includes(r.status); i++) {
+          await new Promise((ok) => setTimeout(ok, i < 10 ? 600 : 2000));
           r = { ...r, ...(await api<MorphRenderView>(`/morph/renders/${r.renderId}`)) };
         }
         if (my !== seq.current) return;
         setRender(r);
         if (r.image) setShown(r.image);
-        else if (r.status !== "DELIVERED") setError(r.status === "WITHHELD" ? "This combination didn't pass our quality check. Try another." : "Couldn't render that one. Try again.");
+        else if (r.status === "WITHHELD") setError("This combination didn't pass our quality check. Try another.");
+        else if (r.status === "FAILED") setError("Couldn't render that one. Try again.");
+        else setError("Still rendering · it'll be in your Looks");
       } catch (e) {
         if (my === seq.current) setError((e as Error).message);
       } finally {
@@ -128,7 +133,7 @@ function MorphSheet({ look, tpl, onClose }: { look: Look; tpl: MorphTemplateView
         {(tpl.sleeves?.length ?? 0) > 1 && <Segmented legend={t("morph.sleeves")} value={sleeve} options={tpl.sleeves!} onChange={(v) => setSleeve(v as MorphSleeve)} delta={(k) => o.sleeves[k as MorphSleeve] ?? 0} />}
       </div>
 
-      <button onClick={() => setAsk(true)} className="mt-3 flex w-full items-center gap-3 rounded-3xl bg-[linear-gradient(120deg,rgba(224,112,63,.28),rgba(139,92,246,.22))] p-3.5 text-left transition active:scale-[.99]">
+      <button onClick={() => setAsk(true)} className="mt-3 flex w-full items-center gap-3 rounded-3xl bg-[linear-gradient(120deg,rgba(224,112,63,.28),rgba(192,86,43,.22))] p-3.5 text-left transition active:scale-[.99]">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-hidden><Icon name="needle" className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-base font-black">{t("morph.ask").replace("{maker}", tpl.maker?.name.split(" ")[0] ?? "the tailor")}</span>

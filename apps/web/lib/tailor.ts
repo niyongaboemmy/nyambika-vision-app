@@ -22,6 +22,8 @@ export interface MorphRenderView {
   image: string | null;
   c2pa: { signed: boolean; sha256: string; model: string } | null;
   guardPassed: boolean | null;
+  /** Failed because try-on was offline, not because of the garment. */
+  offline?: boolean;
   spec?: MorphSpec;
   price?: { totalRwf: number; lines: { label: string; deltaRwf: number }[] };
 }
@@ -56,6 +58,8 @@ export interface CustomOrderView {
 
 export interface MeasurementsView {
   profile: Measurements | null;
+  /** Everyday size: from the measurements, else the photo's estimate. */
+  size: string | null;
   source: string | null;
   updatedAt: string | null;
   twinSize: string | null;

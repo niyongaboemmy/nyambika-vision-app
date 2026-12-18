@@ -31,7 +31,7 @@ export function PasskeyOffer({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="flex animate-rise flex-col items-center gap-5 text-center">
-      <span className={`grid size-24 place-items-center rounded-full text-5xl ${saved ? "bg-mint text-ink" : "glass"} shadow-[0_0_60px_rgba(139,92,246,.45)] transition`} aria-hidden>
+      <span className={`grid size-24 place-items-center rounded-full text-5xl ${saved ? "bg-mint text-ink" : "glass"} shadow-[0_0_60px_rgba(192,86,43,.45)] transition`} aria-hidden>
         {saved ? <Icon name="check" className="size-10" /> : <Icon name="key" className="size-10" />}
       </span>
       <div>
@@ -137,8 +137,8 @@ export function PasskeysCard() {
                   {k.lastUsedAt ? `${t("passkey.lastUsed")} ${ago(k.lastUsedAt)}` : `Added ${ago(k.createdAt)}`}{k.backedUp ? " · synced" : ""}
                 </span>
               </span>
-              <button className="press min-h-11 rounded-xl px-2 text-xs font-semibold text-gold" onClick={() => { setEditing(k); setName(k.name); }} aria-label={`${t("passkey.rename")} ${k.name}`}>{t("passkey.rename")}</button>
-              <button className="press min-h-11 rounded-xl px-2 text-xs font-semibold text-terra" onClick={() => setRemoving(k)} aria-label={`${t("passkey.remove")} ${k.name}`}>{t("passkey.remove")}</button>
+              <button className="press min-h-11 rounded-full px-2 text-xs font-semibold text-gold" onClick={() => { setEditing(k); setName(k.name); }} aria-label={`${t("passkey.rename")} ${k.name}`}>{t("passkey.rename")}</button>
+              <button className="press min-h-11 rounded-full px-2 text-xs font-semibold text-terra" onClick={() => setRemoving(k)} aria-label={`${t("passkey.remove")} ${k.name}`}>{t("passkey.remove")}</button>
             </li>
           ))}
         </ul>
@@ -151,7 +151,7 @@ export function PasskeysCard() {
       <Sheet open={editing !== null} onClose={() => setEditing(null)}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (editing) void run(() => api<PasskeyView[]>(`/auth/passkeys/${editing.id}`, { method: "PATCH", json: { name } })); }}>
           <label htmlFor="pk-name" className="font-display text-lg font-black">{t("passkey.name")}</label>
-          <input id="pk-name" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="glass h-14 w-full rounded-2xl px-4 text-lg outline-none" />
+          <input id="pk-name" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="field h-14 text-lg" />
           <Button className="w-full" disabled={busy || !name.trim()}>{t("passkey.rename")}</Button>
         </form>
       </Sheet>

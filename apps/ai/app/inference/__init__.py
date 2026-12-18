@@ -16,6 +16,8 @@ _monitor: threading.Thread | None = None
 _lock = threading.Lock()
 # Routes whose `pool` backend runs inside the gateway process (R4 spike local model), not on the GPU pool.
 IN_PROCESS_ROUTES = ("attr",)
+# A server deep in a render can answer late. Only this many late answers in a row mean it is down; a refusal does at once.
+LATE_ANSWERS = 4
 
 
 def routing_enabled() -> bool:
@@ -39,7 +41,10 @@ def check_health(router: Router | None = None, client: PoolClient | None = None)
             router.set_health(route, "UNCONFIGURED")
             continue
         ok, ms, err = client.ready(route)
-        router.set_health(route, "UP" if ok else "DOWN", latency_ms=ms, error=err, checked_at=time.time())
+        before = router.health.get(route, {})
+        late = before.get("late", 0) + 1 if err and err.endswith("ReadTimeout") else 0
+        up = ok or (0 < late < LATE_ANSWERS and before.get("status") == "UP")
+        router.set_health(route, "UP" if up else "DOWN", latency_ms=ms, error=err, checked_at=time.time(), late=late)
     return router.health
 
 

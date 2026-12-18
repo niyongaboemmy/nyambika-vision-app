@@ -11,10 +11,11 @@ import {
   Post,
   Query,
   Res,
+  UploadedFile,
   UploadedFiles,
   UseInterceptors,
 } from "@nestjs/common";
-import { FilesInterceptor } from "@nestjs/platform-express";
+import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
 import { MeasurementsInput } from "@nyambika/contracts";
 import type { Response } from "express";
 import { z } from "zod";
@@ -22,6 +23,7 @@ import { AuthUser, CurrentUser, Public } from "../../common/auth";
 import { PrismaService } from "../../common/prisma.service";
 import { StorageService } from "../../common/storage.service";
 import { parse } from "../../common/zod";
+import { IntentModule } from "../intent/intent.module";
 import { LooksModule } from "../looks/looks.module";
 import { TailorModule } from "../tailor/tailor.module";
 import { TwinModule } from "../twin/twin.module";
@@ -109,8 +111,20 @@ export class Twin3dController {
 
   // ── 3D try-on ──
   @Get("wardrobe")
-  wardrobe(@CurrentUser() user: AuthUser) {
-    return this.svc.wardrobe(user.id);
+  wardrobe(@CurrentUser() user: AuthUser, @Query("q") q?: string, @Query("locale") locale?: string) {
+    return this.svc.wardrobe(user.id, String(q ?? "").slice(0, 120), String(locale ?? "en").slice(0, 5));
+  }
+
+  @Get("colours")
+  colours(@CurrentUser() user: AuthUser) {
+    return this.svc.colours(user.id);
+  }
+
+  @Post("wardrobe/photo")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024 } }))
+  wardrobeLike(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+    if (!file || !/^image\//.test(file.mimetype)) throw new BadRequestException("Attach a photo");
+    return this.svc.wardrobeLike(user.id, file.buffer);
   }
 
   @Get("garment/:variantId")
@@ -143,7 +157,7 @@ export class Twin3dController {
 }
 
 @Module({
-  imports: [LooksModule, TwinModule, TailorModule],
+  imports: [IntentModule, LooksModule, TwinModule, TailorModule],
   controllers: [Twin3dController],
   providers: [Twin3dService],
   exports: [Twin3dService],

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AUDIENCES } from "./audience";
 import { RegionCode } from "./region";
 
 /** Supported UI and Muse languages (FR-ACC-09). */
@@ -128,10 +129,17 @@ export const VariantInput = z.object({
   stock: z.number().int().min(0),
 });
 
+export * from "./audience";
+export const AudienceInput = z.enum(AUDIENCES);
+/** A shopper's gender, as the garments cut for them. */
+export const GenderInput = z.enum(["WOMEN", "MEN"]);
+
 export const ProductInput = z.object({
   title: z.string().min(2).max(120),
   description: z.string().max(2000).optional().default(""),
   category: z.string().min(2).max(40),
+  /** Left out: worked out from the category and title (audienceFor). */
+  audience: AudienceInput.optional(),
   priceRwf: z.number().int().positive(),
   madeToOrder: z.boolean().default(false),
   leadTimeDays: z.number().int().min(0).max(90).default(0),
@@ -140,6 +148,8 @@ export const ProductInput = z.object({
   fabric: z.string().max(60).optional().default(""),
   makerIds: z.array(z.string()).default([]),
   payoutTarget: z.enum(["PAGE", "MAKER"]).default("PAGE"),
+  /** May shoppers try it on, and may they share the picture. Left out: unchanged (new pieces: PUBLIC). */
+  tryOn: z.enum(["PUBLIC", "PRIVATE", "OFF"]).optional(),
   variants: z.array(VariantInput).min(1),
 });
 export type ProductInput = z.infer<typeof ProductInput>;
@@ -176,3 +186,4 @@ export * from "./ambient";
 export * from "./vr";
 export * from "./region";
 export * from "./presence";
+export * from "./colour";

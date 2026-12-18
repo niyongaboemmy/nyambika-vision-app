@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { LooksSkeleton } from "@/components/look-material";
 const LimitState = dynamic(() => import("@/components/limit-state").then((m) => m.LimitState), { ssr: false }); // error-only
-import { Icon } from "@/components/icons";
-import { Screen } from "@/components/ui";
+import { BackButton, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Look } from "@/lib/looks";
 import { useSession } from "@/lib/session";
@@ -40,13 +38,14 @@ function TryOn() {
     api<Look>("/looks/try", { method: "POST", json: { variantId } }).then(setInitial).catch(setError);
   }, [loading, me, variantId, router, attempt]);
 
-  if (error) return <Screen><div className="p-6 pt-20"><LimitState error={error} onRetry={retry} /></div></Screen>;
-  // No (or a stale) ?variant= link used to spin forever: send the shopper somewhere useful instead.
-  if (!variantId && !loading && me)
-    return <Screen><div className="p-6 pt-24 text-center"><p className="text-mut">Pick a piece in a Maker Space to try it on.</p><Link href="/makers" className="glass mt-4 inline-flex min-h-12 items-center gap-1 rounded-2xl px-5 font-semibold">Browse makers <Icon name="chevron" className="size-4" /></Link></div></Screen>;
+  // No garment named: the try-on tab is where garments are picked.
+  useEffect(() => { if (!variantId && !loading && me) router.replace("/mirror/3d"); }, [variantId, loading, me, router]);
+
+  if (error) return <Screen><div className="mx-auto max-w-md space-y-4 p-6 pt-8"><BackButton fallback="/" className="glass press grid size-11 place-items-center rounded-full" /><LimitState error={error} onRetry={retry} /></div></Screen>;
+  if (!variantId) return <LooksSkeleton />;
   if (!look) return <LooksSkeleton />;
   return (
-    <div className="theme-media mx-auto h-dvh w-full max-w-[480px] bg-black">
+    <div className="theme-media mx-auto h-dvh w-full max-w-[480px] bg-black md:max-w-[576px] lg:max-w-none">
       <LookView look={look} onSave={save} onVariant={variant}><HoldToBuy look={look} /></LookView>
     </div>
   );

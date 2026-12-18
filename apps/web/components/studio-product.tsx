@@ -1,5 +1,6 @@
 "use client";
 
+import type { Audience } from "@nyambika/contracts/audience";
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/kit";
 import { Icon } from "@/components/studio";
@@ -17,6 +18,22 @@ export function EditorSection({ n, title, hint, children, id }: { n: number; tit
       </div>
       <div className="space-y-4">{children}</div>
     </section>
+  );
+}
+
+/** Who the piece is cut for: shoppers are offered, and can try on, only what suits them. */
+export function AudiencePills({ value, onChange, disabled, title = "Cut for", labels = ["Women", "Men", "Unisex"] }: { value: Audience; onChange: (v: Audience) => void; disabled?: boolean; title?: string; labels?: string[] }) {
+  return (
+    <div>
+      <p id="audience-label" className="mb-2 text-[13px] font-bold text-cocoa">{title}</p>
+      <div role="radiogroup" aria-labelledby="audience-label" className="grid grid-cols-3 gap-1 rounded-2xl bg-paper-2 p-1">
+        {(["WOMEN", "MEN", "UNISEX"] as const).map((id, i) => (
+          <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => id !== value && onChange(id)} className={`st-press min-h-11 rounded-full text-sm font-bold disabled:opacity-60 ${value === id ? "bg-white text-cocoa shadow-e1" : "text-cocoa-2"}`}>
+            {labels[i]}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

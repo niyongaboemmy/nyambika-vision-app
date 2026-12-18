@@ -17,6 +17,8 @@ async function bootstrap() {
   app.use("/video", json({ limit: "6mb" }));
   // E40: Stripe webhook signatures are computed over the raw body.
   app.use("/stripe/webhook", json({ limit: "1mb", verify: (req, _res, buf) => void ((req as Request & { rawBody?: Buffer }).rawBody = buf) }));
+  // Try-on on WhatsApp: Meta signs the raw body; the development stand-in sends the photo inline (≤ 10 MB).
+  app.use("/whatsapp/webhook", json({ limit: "15mb", verify: (req, _res, buf) => void ((req as Request & { rawBody?: Buffer }).rawBody = buf) }));
   app.use(json({ limit: "2mb" }));
   app.use(cookieParser());
   app.use((req: Request, res: Response, next: NextFunction) => {

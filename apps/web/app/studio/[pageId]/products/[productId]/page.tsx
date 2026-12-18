@@ -9,7 +9,8 @@ import { AiWrite } from "@/components/ai-write";
 import { InfoTip } from "@/components/kit";
 import { Badge, Card, Chip, Field, Icon, Input, Note, ScreenSkeleton, SButton, Skeleton, Steps, Textarea } from "@/components/studio";
 import { MoreActions } from "@/components/ios";
-import { EDITOR_STEPS, EditorSection, ProductPreview } from "@/components/studio-product";
+import type { Audience } from "@nyambika/contracts/audience";
+import { AudiencePills, EDITOR_STEPS, EditorSection, ProductPreview } from "@/components/studio-product";
 import { MorphOptions } from "@/components/morph-options";
 import { AttrSuggest } from "@/components/mlspike-suggest";
 import { api, rwf } from "@/lib/api";
@@ -26,7 +27,7 @@ function ProductDetail() {
   const { productId } = useParams<{ productId: string }>();
   const isNew = useSearchParams().get("new") === "1";
   const { page } = useManagedPage();
-  const { me } = useSession();
+  const { me, t } = useSession();
   const { data: p, reload, error } = useApi<StudioProduct>(`/products/${productId}`);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -39,6 +40,32 @@ function ProductDetail() {
   const allPhotos = photos === p.variants.length && photos > 0;
   const step = p.status === "PUBLISHED" ? 4 : allPhotos ? 3 : 2;
   const cover = p.variants.find((v) => v.image)?.image;
+
+  async function setAudience(audience: Audience) {
+    setErr(null);
+    setBusy(true);
+    try {
+      await api(`/products/${productId}`, { method: "PATCH", json: { audience } });
+      await reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setTryOn(tryOn: TryOn) {
+    setErr(null);
+    setBusy(true);
+    try {
+      await api(`/products/${productId}`, { method: "PATCH", json: { tryOn } });
+      await reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(action: string) {
     setErr(null);
@@ -85,6 +112,8 @@ function ProductDetail() {
               <Badge value={p.readiness} label={`try-on: ${p.readiness.replace(/_/g, " ").toLowerCase()}`} />
               {p.qualityScore !== null && <span className="text-xs font-semibold text-cocoa-2">photo quality {Math.round(p.qualityScore * 100)}%</span>}
             </div>
+            <AudiencePills value={p.audience} disabled={busy} onChange={setAudience} />
+            <TryOnChoice value={p.tryOn} disabled={busy || !canManage} onChange={setTryOn} />
             {p.readinessNotes.length > 0 && (
               <ul className="space-y-1 rounded-2xl bg-amber-50 p-3 text-sm text-gold-ink">
                 {p.readinessNotes.map((n) => <li key={n} className="flex gap-2"><Icon name="camera" className="mt-0.5 size-4 shrink-0" />{n}</li>)}
@@ -99,6 +128,12 @@ function ProductDetail() {
                 </SButton>
               )}
               {p.status === "PUBLISHED" && <SButton variant="outline" disabled={busy} onClick={() => act("unpublish")}>Unpublish</SButton>}
+              {p.status === "PUBLISHED" && p.tryOn !== "OFF" && (
+                // Try-on on WhatsApp, for sellers: pasted in their own catalogue, it opens this piece on the shopper's twin.
+                <SButton variant="outline" onClick={() => void navigator.clipboard.writeText(`${location.origin}/t/${p.id}`).then(() => setMsg(t("own.copied")))}>
+                  <Icon name="copy" className="size-4" /> {t("own.seeLink")}
+                </SButton>
+              )}
             </div>
             {(p.status === "DRAFT" || p.status === "OUT_OF_STOCK") && !allPhotos && (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-cocoa-2"><Icon name="camera" className="size-3.5" />Add a photo per colour first</p>
@@ -345,7 +380,7 @@ function VariantRow({ v, onChange }: { v: StudioVariant; onChange: () => Promise
         </div>
       )}
       <Note error={err} />
-      <label className={`st-press flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-paper-3 bg-white text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy ? "opacity-50" : ""}`}>
+      <label className={`st-press flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-dashed border-paper-3 bg-white text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy ? "opacity-50" : ""}`}>
         <Icon name={v.image ? "refresh" : "camera"} className="size-4" />
         {busy ? "Checking photo…" : v.image ? "Replace photo" : "Upload photo"}
         <input type="file" accept="image/png,image/jpeg,image/webp" capture="environment" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
@@ -359,5 +394,29 @@ export default function Page() {
     <Suspense fallback={<ScreenSkeleton variant="list" />}>
       <ProductDetail />
     </Suspense>
+  );
+}
+
+type TryOn = "PUBLIC" | "PRIVATE" | "OFF";
+const TRY_ON: [TryOn, "globe" | "lock" | "x", string, string][] = [
+  ["PUBLIC", "globe", "Public", "Shoppers can try it on and share their picture."],
+  ["PRIVATE", "lock", "Private", "Shoppers can try it on. Only they see the picture."],
+  ["OFF", "x", "Off", "Nobody can try it on."],
+];
+
+/** The maker's say over trying this garment on. Leaving Public also ends the links shoppers already shared. */
+function TryOnChoice({ value, disabled, onChange }: { value: TryOn; disabled: boolean; onChange: (v: TryOn) => void }) {
+  return (
+    <fieldset disabled={disabled} className="space-y-2">
+      <legend className="mb-2 text-sm font-bold text-cocoa">Trying on</legend>
+      <div role="radiogroup" aria-label="Trying on" className="grid grid-cols-3 gap-1 rounded-full bg-stone-100 p-1">
+        {TRY_ON.map(([k, icon, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => value !== k && onChange(k)} className={`st-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-bold ${value === k ? "bg-white text-cocoa shadow-e1" : "text-cocoa-2"}`}>
+            <Icon name={icon} className="size-4" /> {label}
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="text-sm text-cocoa-2">{TRY_ON.find(([k]) => k === value)?.[3]}</p>
+    </fieldset>
   );
 }

@@ -251,7 +251,7 @@ export function ArMirror({ items, initial }: { items: WardrobeItem[]; initial: s
 /** Static try-on fallback: the garment on a soft studio silhouette, with links to the photo twin and 3D twin. */
 function StaticTryOn({ item }: { item: WardrobeItem | null }) {
   return (
-    <figure className="absolute inset-0 grid place-items-center bg-[radial-gradient(60%_45%_at_50%_30%,rgba(139,92,246,.25),transparent_70%),linear-gradient(180deg,#1a1622,#0b0a0f)]">
+    <figure className="absolute inset-0 grid place-items-center bg-[radial-gradient(60%_45%_at_50%_30%,rgba(192,86,43,.25),transparent_70%),linear-gradient(180deg,#1a1622,#0b0a0f)]">
       <svg viewBox="0 0 100 200" className="absolute h-[80%] text-white/10" aria-hidden>
         <circle cx="50" cy="22" r="15" fill="currentColor" />
         <path d="M28 44h44l8 70h-10l-4 82H54l-4-60-4 60H34l-4-82H20z" fill="currentColor" />
@@ -259,7 +259,7 @@ function StaticTryOn({ item }: { item: WardrobeItem | null }) {
       {item?.cutout && <img src={item.cutout} alt={`${item.title} in ${item.colourName}`} className="relative mt-[12%] h-[52%] object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,.5)]" />}
       <figcaption className="absolute inset-x-4 bottom-4 flex justify-center gap-2">
         {item && <Link href={`/looks/try?variant=${item.variantId}`} className="glass press inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">See it on my twin</Link>}
-        {item && <Link href={`/mirror/3d?variant=${item.variantId}`} className="glass press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"><Icon name="cube" className="size-4" /> Try in 3D</Link>}
+        {item && <Link href={`/mirror/3d?variant=${item.variantId}`} className="glass press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"><Icon name="person" className="size-4" /> Try on my photo</Link>}
       </figcaption>
     </figure>
   );

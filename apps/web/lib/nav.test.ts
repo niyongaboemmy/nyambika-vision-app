@@ -62,6 +62,7 @@ test("deep links fall back to a sensible parent", () => {
   assert.equal(parentOf("/wardrobe/events/e1"), "/wardrobe");
   assert.equal(parentOf("/mirror/mr?product=x"), "/mirror/ar");
   assert.equal(parentOf("/mirror/ar"), "/mirror/3d");
+  assert.equal(parentOf("/mirror/looks"), "/looks");
   assert.equal(parentOf("/mirror/3d"), "/mirror");
   assert.equal(parentOf("/m/kigali/showroom?item=1"), "/m/kigali");
   assert.equal(parentOf("/m/kigali"), "/makers");
@@ -69,7 +70,7 @@ test("deep links fall back to a sensible parent", () => {
   assert.equal(parentOf("/studio/p1/training"), "/studio/p1/settings");
   assert.equal(parentOf("/studio/p1/orders"), "/studio/p1");
   assert.equal(parentOf("/admin/pilot"), "/admin");
-  assert.equal(parentOf("/looks/s1?i=2"), "/");
+  assert.equal(parentOf("/looks/s1?i=2"), "/muse");
   assert.equal(parentOf("/"), "/");
 });
 

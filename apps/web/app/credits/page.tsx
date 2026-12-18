@@ -24,16 +24,16 @@ export default async function CreditsPage() {
   const sources = data?.sources ?? [];
   const licences = [...new Set(sources.map((s) => s.licence))];
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-[640px] bg-surface px-4 pb-16 pt-[max(env(safe-area-inset-top),16px)]">
+    <main className="mx-auto min-h-dvh w-full max-w-[640px] bg-surface px-4 pb-16 md:max-w-[760px] lg:max-w-[1280px] lg:bg-transparent lg:px-8 pt-[max(env(safe-area-inset-top),16px)]">
       <Link href="/" aria-label="Back" className="grid size-10 place-items-center rounded-full bg-fill text-fg">←</Link>
       <h1 className="mt-4 font-display text-3xl font-black text-fg">Image credits</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-fg-muted">
+      <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-fg-muted">
         Catalogue photos come from openly licensed sources. Makers and products are fictional. Cut-outs, recolours and illustrations are listed as changes; share-alike images keep their licence.
       </p>
       {sources.length === 0 ? (
         <p className="mt-8 text-fg-muted">No credited images yet.</p>
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="mt-6 space-y-6 lg:columns-2 lg:gap-8 lg:space-y-0 lg:[&>*]:mb-8 lg:[&_li]:break-inside-avoid">
           {licences.map((l) => {
             const group = sources.filter((s) => s.licence === l);
             return (

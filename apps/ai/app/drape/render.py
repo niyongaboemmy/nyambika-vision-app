@@ -6,7 +6,7 @@ import io
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..avatar_body import Body
+from ..avatar_body import Body, group_colour
 
 
 def _rot_y(deg: float) -> np.ndarray:
@@ -24,15 +24,7 @@ def render(body: Body | None, layers: list[tuple[np.ndarray, np.ndarray, np.ndar
     allL = list(layers)
     if body is not None:
         tris = np.concatenate(list(body.groups.values()))
-        skin = np.asarray(body.skin_srgb)
-        col = np.tile(skin, (len(tris), 1))
-        off = 0
-        cols_b = []
-        for k, t in body.groups.items():
-            c = {"suit": (0.2, 0.19, 0.24), "hair": (0.12, 0.09, 0.07), "shoes": (0.12, 0.1, 0.1), "eyes": (0.06, 0.05, 0.04)}.get(k, tuple(skin))
-            cols_b.append(np.tile(c, (len(t), 1)))
-            off += len(t)
-        col = np.concatenate(cols_b)
+        col = np.concatenate([group_colour(body, k) * body.tint[t].mean(axis=1) for k, t in body.groups.items()])
         allL = [(body.positions.astype(np.float64), tris, col)] + allL
     pts_all = np.concatenate([p for p, _, _ in allL]) @ R.T
     lo, hi = pts_all.min(axis=0), pts_all.max(axis=0)

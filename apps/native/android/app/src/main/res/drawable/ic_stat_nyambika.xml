@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar icon: a thread spool, white on transparent (Android tints it). -->
+<!-- Status-bar icon: the Nyambika logo mark, white on transparent (Android tints it). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="96"
+    android:viewportHeight="96">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M6,3h12v2.5h-1.5v13H18V21H6v-2.5h1.5v-13H6V3zM9.5,6.5v11h5v-11h-5zM10.5,8h3v1.2h-3zM10.5,10.4h3v1.2h-3zM10.5,12.8h3V14h-3z" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="8.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M28 66L39 34.5C41.6 27 50 27.6 50.4 35.5L51.6 59.5C52 67 60.5 67.6 63.2 60L71.5 36C75 26 68.6 13.5 57.6 10.8A38.5 38.5 0 1 0 85.4 57.3" />
 </vector>

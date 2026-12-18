@@ -30,6 +30,8 @@ await signIn(shopper, phone);
 // A personal twin means every look is a new generation (cached AI-model renders stay free to re-view).
 await shopper.goto(`${BASE}/mirror`);
 await shopper.getByRole("switch").check({ force: true });
+await shopper.getByRole("radio", { name: "Woman" }).click(); // gender
+await shopper.getByRole("button", { name: /Use my photo/ }).click();
 await shopper.getByText(/synthetic demo persona/i).click();
 await shopper.getByRole("button", { name: "Persona 5" }).click();
 await shopper.getByText(/your twin is ready/i).waitFor({ timeout: 20000 });

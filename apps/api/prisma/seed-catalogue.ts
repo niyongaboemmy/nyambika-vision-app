@@ -42,6 +42,8 @@ export interface ProductDef {
   fabric: string;
   featured?: boolean;
   chart?: "women" | "men" | "none";
+  /** The only photo we have cannot be cut out cleanly: shown in the catalogue, not offered for try-on. */
+  retake?: boolean;
 }
 
 export const MAKERS: MakerDef[] = [
@@ -239,7 +241,7 @@ export const PRODUCTS: ProductDef[] = [
     handle: "kanombe-kitenge-corner", kind: "shirt", category: "shirt",
     title: { rw: "Ishati y'indabyo, ubururu bwijimye", en: "Navy floral print shirt", fr: "Chemise à fleurs marine" },
     colours: [c("g14", "Ubururu bwijimye", "Navy", "Marine")],
-    priceRwf: 21000, madeToOrder: false, leadTimeDays: 1, styles: ["casual", "bold"], occasions: ["casual", "party"], fabric: "Rayon print", chart: "men",
+    retake: true, priceRwf: 21000, madeToOrder: false, leadTimeDays: 1, styles: ["casual", "bold"], occasions: ["casual", "party"], fabric: "Rayon print", chart: "men",
   },
   {
     handle: "kanombe-kitenge-corner", kind: "skirt", category: "skirt",
@@ -283,7 +285,7 @@ export const PRODUCTS: ProductDef[] = [
     handle: "inkindi-studio", kind: "blouse", category: "top",
     title: { rw: "Igice cyo hejuru cy'ibirori, umukara", en: "Black ceremony bodice", fr: "Corsage de cérémonie noir" },
     colours: [c("g38", "Umukara", "Black", "Noir")],
-    priceRwf: 36000, madeToOrder: true, leadTimeDays: 8, styles: ["elegant"], occasions: ["wedding", "party"], fabric: "Silk faille",
+    retake: true, priceRwf: 36000, madeToOrder: true, leadTimeDays: 8, styles: ["elegant"], occasions: ["wedding", "party"], fabric: "Silk faille",
   },
   {
     handle: "inkindi-studio", kind: "dress", category: "dress",
@@ -395,7 +397,7 @@ export const PRODUCTS: ProductDef[] = [
     handle: "gikondo-makers-coop", kind: "shirt", category: "shirt",
     title: { rw: "Ishati ya kera ifite imitako", en: "Vintage print camp shirt", fr: "Chemise vintage imprimée" },
     colours: [c("g17", "Umweru n'icunga", "Cream and rust", "Crème et rouille", "#C8643C")],
-    priceRwf: 23000, madeToOrder: true, leadTimeDays: 5, styles: ["casual", "bold"], occasions: ["casual", "party"], fabric: "Cotton print", chart: "men",
+    retake: true, priceRwf: 23000, madeToOrder: true, leadTimeDays: 5, styles: ["casual", "bold"], occasions: ["casual", "party"], fabric: "Cotton print", chart: "men",
   },
 ];
 

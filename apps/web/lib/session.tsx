@@ -1,6 +1,8 @@
 "use client";
 
 import { loadLocale, translate, type Locale, type MessageKey } from "@nyambika/i18n";
+import type { Audience } from "@nyambika/contracts/audience";
+import type { Fit } from "@nyambika/contracts/tailor-data";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 
@@ -9,6 +11,9 @@ export interface Me {
   phone: string;
   name: string | null;
   locale: Locale;
+  /** Gender, as the garments cut for them; null until they choose. */
+  wears: Audience | null;
+  fit: Fit;
   isHost: boolean;
   hasTwin: boolean;
   twinSize: string | null;

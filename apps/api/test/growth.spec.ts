@@ -55,7 +55,7 @@ describe("discount codes at hold-to-buy (E30)", () => {
     const { owner, pageId, variantId } = await freshPage("1");
     const code = `IT${uniq}`;
     await owner.post(`/pages/${pageId}/discounts`).send({ code, kind: "PERCENT", value: 10, maxUses: 5 }).expect(201);
-    const shopper = await login(`0784${uniq}1`);
+    const shopper = await login(`0784${uniq.slice(-5)}1`);
     const check = await shopper.post("/discounts/check").send({ variantId, code: code.toLowerCase() }).expect(201);
     expect(check.body).toMatchObject({ applied: code, amountRwf: 3600, priceAfterRwf: 32400 });
     await shopper.post("/discounts/check").send({ variantId, code: "NOPE123" }).expect(400);
@@ -63,7 +63,7 @@ describe("discount codes at hold-to-buy (E30)", () => {
     const order = await shopper
       .post("/orders")
       .set("idempotency-key", `disc-${uniq}-1`)
-      .send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq}1`), discountCode: code })
+      .send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq.slice(-5)}1`), discountCode: code })
       .expect(201);
     expect(order.body.totalRwf).toBe(32400);
     const red = await prisma.discountRedemption.findUnique({ where: { orderId: order.body.id } });
@@ -76,7 +76,7 @@ describe("discount codes at hold-to-buy (E30)", () => {
     const again = await shopper
       .post("/orders")
       .set("idempotency-key", `disc-${uniq}-2`)
-      .send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq}1`), discountCode: code })
+      .send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq.slice(-5)}1`), discountCode: code })
       .expect(400);
     expect(again.body.code).toBe("DISCOUNT_ALREADY_USED");
   });
@@ -84,10 +84,10 @@ describe("discount codes at hold-to-buy (E30)", () => {
   it("applies an automatic time-boxed offer without a code; paused offers stop applying", async () => {
     const { owner, pageId, variantId } = await freshPage("2");
     const offer = await owner.post(`/pages/${pageId}/discounts`).send({ label: "Weekend", kind: "AMOUNT", value: 5000, endsAt: new Date(Date.now() + 86400_000).toISOString() }).expect(201);
-    const shopper = await login(`0784${uniq}2`);
+    const shopper = await login(`0784${uniq.slice(-5)}2`);
     expect((await shopper.get(`/discounts/offer?variantId=${variantId}`).expect(200)).body).toMatchObject({ amountRwf: 5000, priceAfterRwf: 31000 });
     await owner.patch(`/pages/${pageId}/discounts/${offer.body.id}`).send({ active: false }).expect(200);
-    const o = await shopper.post("/orders").set("idempotency-key", `offer-${uniq}`).send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq}2`) }).expect(201);
+    const o = await shopper.post("/orders").set("idempotency-key", `offer-${uniq}`).send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0784${uniq.slice(-5)}2`) }).expect(201);
     expect(o.body.totalRwf).toBe(36000);
     // strangers can't create discounts on someone else's page
     await shopper.post(`/pages/${pageId}/discounts`).send({ code: "HACK10", kind: "PERCENT", value: 10 }).expect(403);
@@ -97,18 +97,18 @@ describe("discount codes at hold-to-buy (E30)", () => {
 describe("follower broadcast opt-in and rate limit (E30)", () => {
   it("sends only to opted-in followers through the WhatsApp outbox, once a day", async () => {
     const { owner, pageId } = await freshPage("3");
-    const yes = await login(`0785${uniq}1`);
-    const no = await login(`0785${uniq}2`);
+    const yes = await login(`0785${uniq.slice(-5)}1`);
+    const no = await login(`0785${uniq.slice(-5)}2`);
     await yes.post(`/pages/${pageId}/broadcast-optin`).send({ optedIn: true, locale: "rw" }).expect(201);
     await no.post(`/pages/${pageId}/follow`).expect(201); // follows, but never asked for WhatsApp updates
     expect((await yes.get(`/pages/${pageId}/broadcast-optin`).expect(200)).body.optedIn).toBe(true);
-    const yesUser = await prisma.user.findUniqueOrThrow({ where: { phone: e164(`0785${uniq}1`) } });
+    const yesUser = await prisma.user.findUniqueOrThrow({ where: { phone: e164(`0785${uniq.slice(-5)}1`) } });
     expect((await prisma.consentRecord.findFirst({ where: { userId: yesUser.id, purpose: `BROADCAST_OPTIN:${pageId}` } }))?.granted).toBe(true);
 
     const b = await owner.post(`/pages/${pageId}/broadcasts`).send({ message: "Our new collection is here! Come and try it on you", locale: "rw" }).expect(201);
     expect(b.body).toMatchObject({ recipients: 1, skipped: 1, skippedReasons: { NOT_OPTED_IN: 1 } });
     const sent = await prisma.notification.findMany({ where: { refId: b.body.id, template: "broadcast_new_collection" } });
-    expect(sent.map((n) => n.to)).toEqual([e164(`0785${uniq}1`)]);
+    expect(sent.map((n) => n.to)).toEqual([e164(`0785${uniq.slice(-5)}1`)]);
     expect(sent[0].body).toContain("src=broadcast");
     expect(sent[0].body).toContain("STOP");
 
@@ -164,7 +164,7 @@ describe("assisted mode consent + USSD (E31)", () => {
     expect(log?.data).toMatchObject({ grantId: req.body.grantId, makerId, productId: p.body.id, onBehalfOf: makerUserId });
 
     // A different coop's admin (or a shopper) can't act for this maker.
-    const stranger = await login(`0786${uniq}9`);
+    const stranger = await login(`0786${uniq.slice(-5)}9`);
     await stranger.post(`/pages/${pageId}/assist/${makerId}/products`).send(product).expect(403);
 
     await admin.post(`/pages/${pageId}/makers/${makerId}/assist/revoke`).expect(201);
@@ -192,7 +192,7 @@ describe("assisted mode consent + USSD (E31)", () => {
     const maker = await login("0788100004");
     const s = await maker.get(`/pages/${pageId}/makers/${makerId}/statement?locale=rw`).expect(200);
     expect(s.body.spoken).toContain("wagurishije");
-    const other = await login(`0786${uniq}8`);
+    const other = await login(`0786${uniq.slice(-5)}8`);
     await other.get(`/pages/${pageId}/makers/${makerId}/statement`).expect(403);
   });
 });
@@ -258,7 +258,7 @@ describe("full-network wave: concurrency window and rollback-all (E21)", () => {
     expect(after.checklist.find((c: { key: string }) => c.key === "rollback_rehearsed").done).toBe(true);
     expect(after.checklist.find((c: { key: string }) => c.key === "redirect_map").done).toBe(true);
 
-    const shopper = await login(`0784${uniq}7`);
+    const shopper = await login(`0784${uniq.slice(-5)}7`);
     await shopper.get(`/admin/migration/network/${waveId}`).expect(403);
   }, 120_000);
 });

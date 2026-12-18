@@ -85,26 +85,47 @@ def downsample_mask(mask: np.ndarray, max_side: int = 160) -> tuple[np.ndarray, 
     return np.asarray(small) > 127, scale
 
 
-def component_areas(mask: np.ndarray) -> list[int]:
-    """4-connected component areas, largest first. Use on small masks only."""
+def component_boxes(mask: np.ndarray) -> list[tuple[int, int, int, int, int]]:
+    """4-connected components as (area, x0, y0, x1, y1), largest first. Use on small masks only."""
     h, w = mask.shape
     seen = np.zeros_like(mask, dtype=bool)
-    areas = []
+    out = []
     for y in range(h):
         for x in range(w):
             if mask[y, x] and not seen[y, x]:
-                area = 0
+                area, x0, y0, x1, y1 = 0, x, y, x, y
                 q = deque([(y, x)])
                 seen[y, x] = True
                 while q:
                     cy, cx = q.popleft()
                     area += 1
+                    x0, x1, y1 = min(x0, cx), max(x1, cx), max(y1, cy)
                     for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
                         if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
                             seen[ny, nx] = True
                             q.append((ny, nx))
-                areas.append(area)
-    return sorted(areas, reverse=True)
+                out.append((area, x0, y0, x1 + 1, y1 + 1))
+    return sorted(out, reverse=True)
+
+
+def component_masks(mask: np.ndarray):
+    """Each 4-connected component as its own mask. Use on small masks only."""
+    left = mask.copy()
+    while left.any():
+        seed = np.zeros_like(mask)
+        seed.flat[int(np.argmax(left))] = True
+        while True:
+            grown = _dilate(seed) & left
+            if (grown == seed).all():
+                break
+            seed = grown
+        yield seed
+        left &= ~seed
+
+
+def component_areas(mask: np.ndarray) -> list[int]:
+    """4-connected component areas, largest first. Use on small masks only."""
+    return [c[0] for c in component_boxes(mask)]
 
 
 def foreground_mask(img: Image.Image) -> np.ndarray:

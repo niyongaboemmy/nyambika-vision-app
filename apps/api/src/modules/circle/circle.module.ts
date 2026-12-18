@@ -128,7 +128,7 @@ export class CircleService implements OnModuleInit, OnModuleDestroy {
         return true;
       })
       .slice(0, 12);
-    return this.looks.views(unique);
+    return (await this.looks.views(unique)).filter((l) => l.product.tryOn === "PUBLIC");
   }
 
   async create(userId: string, body: unknown) {
@@ -140,6 +140,7 @@ export class CircleService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException("Only your finished looks can go in a poll");
     }
     const variants = await this.prisma.variant.findMany({ where: { id: { in: looks.map((l) => l.variantId) } }, include: { product: true } });
+    if (variants.some((v) => v.product.tryOn !== "PUBLIC")) throw new BadRequestException("The maker keeps try-ons of one of these pieces private. Pick another look.");
     const vById = new Map(variants.map((v) => [v.id, v]));
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const consent = await this.consent.record(userId, CONSENT_PURPOSE, true, user.locale);

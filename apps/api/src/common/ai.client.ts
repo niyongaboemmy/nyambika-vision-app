@@ -4,7 +4,7 @@ import { config } from "../config";
 /** Thin client for the Python AI Gateway (apps/ai). */
 @Injectable()
 export class AiClient {
-  async post<T>(path: string, body: object, timeoutMs = 60000): Promise<T> {
+  async post<T>(path: string, body: object, timeoutMs = path === "/v1/tryon" ? config.tryonTimeoutMs : 60_000): Promise<T> {
     let res: Response;
     try {
       res = await fetch(`${config.aiUrl}${path}`, {

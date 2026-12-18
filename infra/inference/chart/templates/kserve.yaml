@@ -26,6 +26,8 @@ spec:
           - {name: MODEL_WEIGHTS_URI, value: {{ $m.weights | quote }}}
           - {name: LOG_REQUEST_BODIES, value: "false"}   # personal images are never logged (AI-GW-03/05)
           - {name: RETAIN_INPUTS, value: "false"}
+          - name: INFERENCE_POOL_KEY
+            valueFrom: {secretKeyRef: {name: {{ $.Values.auth.existingSecret }}, key: token}}
         ports: [{containerPort: 8080, protocol: TCP}]
         readinessProbe: {httpGet: {path: /v2/models/{{ $name }}/ready, port: 8080}, periodSeconds: 5}
         resources:

@@ -128,7 +128,7 @@ export function PilotSurvey() {
                       aria-pressed={nps === n}
                       aria-label={`${n} / 10`}
                       onClick={() => setNps(n)}
-                      className={`grid h-11 place-items-center rounded-xl text-sm font-bold tabular-nums transition ${nps === n ? "grad-cta text-white" : "bg-white/[.08] text-white/85"}`}
+                      className={`grid h-11 place-items-center rounded-full text-sm font-bold tabular-nums transition ${nps === n ? "grad-cta text-white" : "bg-white/[.08] text-white/85"}`}
                     >
                       {n}
                     </button>

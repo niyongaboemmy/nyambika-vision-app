@@ -10,7 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import make_seed_assets as seeds  # noqa: E402
+from app import garment  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def colour_key_cutouts(monkeypatch):
+    """Garment cut-outs by the colour key: the cut-out model takes seconds and 4 GB a photo. test_cutout.py covers it."""
+    real = garment.clean_cutout
+    monkeypatch.setattr(garment, "clean_cutout", garment.cutout)
+    return real
 
 
 @pytest.fixture(scope="session")

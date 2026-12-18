@@ -112,12 +112,13 @@ describe("live morph template (E23)", () => {
     const gen = await prisma.generation.findUniqueOrThrow({ where: { id: r.body.renderId } });
     expect(gen.cacheKey).toContain("|morph:h210|lmaxi|slong");
     let status = r.body.status;
-    for (let i = 0; i < 60 && !["DELIVERED", "WITHHELD", "FAILED"].includes(status); i++) {
+    // RENDER_WAIT_S: a slower machine than a GPU server (a laptop) needs longer than 30 s for one picture.
+    for (let i = 0; i < Number(process.env.RENDER_WAIT_S ?? 30) * 2 && !["DELIVERED", "WITHHELD", "FAILED"].includes(status); i++) {
       await new Promise((ok) => setTimeout(ok, 500));
       status = (await s.get(`/morph/renders/${r.body.renderId}`).expect(200)).body.status;
     }
-    expect(status).toBe("DELIVERED");
     const done = await prisma.generation.findUniqueOrThrow({ where: { id: r.body.renderId } });
+    expect(status, `guard: ${JSON.stringify(done.guard)}`).toBe("DELIVERED");
     expect(done.c2pa).toBeTruthy();
     expect(await prisma.usageEvent.count({ where: { refId: done.id, kind: "TRYON" } })).toBe(1);
     // Same spec (nearby hue) is a cache hit: same generation, no new charge.

@@ -18,6 +18,7 @@ import {
 import type { PageRegion } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { MessagingService } from "../../common/messaging.service";
+import { StorageService } from "../../common/storage.service";
 import { PrismaService } from "../../common/prisma.service";
 import { DiscountService } from "../growth/discounts";
 import { PaymentsService } from "../payments/payments.module";
@@ -94,6 +95,7 @@ export class RegionService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
 
   constructor(
+    private storage: StorageService,
     private prisma: PrismaService,
     private fx: FxService,
     private payments: PaymentsService,
@@ -166,11 +168,20 @@ export class RegionService implements OnModuleInit, OnModuleDestroy {
     const pages = await this.prisma.page.findMany({
       where: {
         status: "PUBLISHED",
+        products: { some: { status: "PUBLISHED", variants: { some: { imagePath: { not: null } } } } }, // a shop opens with its first photographed piece
         ...(q.type ? { memberType: q.type as never } : {}),
         ...(q.q ? { OR: [{ name: { contains: q.q, mode: "insensitive" } }, { story: { contains: q.q, mode: "insensitive" } }] } : {}),
       },
       orderBy: [{ verified: "desc" }, { rating: "desc" }],
-      include: { _count: { select: { products: { where: { status: "PUBLISHED" } } } } },
+      include: {
+        _count: { select: { products: { where: { status: "PUBLISHED" } } } },
+        products: {
+          where: { status: "PUBLISHED", variants: { some: { imagePath: { not: null } } } },
+          orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+          take: 4,
+          select: { variants: { where: { imagePath: { not: null } }, take: 1, select: { imagePath: true, cutoutPath: true } }, media: { where: { kind: "DEMO" }, take: 1, select: { path: true } } },
+        },
+      },
     });
     const regions = new Map((await this.prisma.pageRegion.findMany({ where: { pageId: { in: pages.map((p) => p.id) } } })).map((r) => [r.pageId, r]));
     const items = pages.map((p) => {
@@ -187,6 +198,7 @@ export class RegionService implements OnModuleInit, OnModuleDestroy {
         reviewCount: p.reviewCount,
         tagline: p.story.split(/[.!?]/)[0]?.slice(0, 90) ?? "",
         productCount: p._count.products,
+        pictures: p.products.flatMap((x) => this.storage.publicUrl(x.media[0]?.path ?? x.variants[0]?.cutoutPath ?? x.variants[0]?.imagePath) ?? []),
         region: r.region,
         flag: REGIONS[r.region].flag,
         currency: r.currency,

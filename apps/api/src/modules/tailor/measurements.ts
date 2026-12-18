@@ -5,7 +5,11 @@ import {
   shareActive,
   shareExpiry,
   twinSizeRecommendation,
-  TWIN_SIZE_PREFILL,
+  bodySize,
+  sizePrefill,
+  sits,
+  usualChart,
+  withFit,
   type Measurements,
   type SizeChartRow,
 } from "@nyambika/contracts";
@@ -38,18 +42,22 @@ export class MeasurementsService {
   }
 
   async view(userId: string) {
-    const [row, twin, shares] = await Promise.all([
+    const [user, row, twin, shares] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { wears: true } }),
       this.prisma.measurementProfile.findUnique({ where: { userId } }),
       this.prisma.twin.findFirst({ where: { userId, deletedAt: null }, orderBy: { createdAt: "desc" } }),
       this.shares(userId),
     ]);
     const twinSize = twin?.size ?? null;
+    const profile = row ? openMeasurements(row.fields) : null;
     return {
-      profile: row ? openMeasurements(row.fields) : null,
+      profile,
+      /** Their everyday size: from their measurements, else the estimate from the photo. */
+      size: (profile && bodySize(profile, user.wears)) ?? twinSize,
       source: row?.source ?? null,
       updatedAt: row?.updatedAt ?? null,
       twinSize,
-      prefill: twinSize ? (TWIN_SIZE_PREFILL[twinSize] ?? null) : null,
+      prefill: twinSize ? (sizePrefill(user.wears)[twinSize] ?? null) : null,
       shares,
     };
   }
@@ -159,11 +167,18 @@ export class MeasurementsService {
     const sizes = v?.sizes ?? [];
     if (!userId) return { recommendation: null, sizes };
     const m = await this.profile(userId);
-    const rows = (product.sizeChart?.rows ?? []) as unknown as SizeChartRow[];
+    const { fit, wears } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { fit: true, wears: true } });
+    const own = (product.sizeChart?.rows ?? []) as unknown as SizeChartRow[];
+    const rows = own.length ? own : usualChart(product.audience === "UNISEX" ? wears : product.audience);
     const fromProfile = m ? recommendSize(m, rows, product.category, sizes) : null;
-    if (fromProfile) return { recommendation: fromProfile, sizes };
+    if (m && fromProfile) {
+      const rec = withFit(own.length ? fromProfile : { ...fromProfile, confidence: fromProfile.confidence === "high" ? "medium" : fromProfile.confidence }, fit, sizes);
+      const body = { heightCm: m.heightCm, bustCm: m.bustCm, waistCm: m.waistCm, hipsCm: m.hipsCm };
+      return { recommendation: rec, sizes, hasProfile: true, chart: own.length ? "MAKER" : "USUAL", body, fits: rows.filter((r) => sizes.includes(r.size)).map((r) => ({ size: r.size, areas: sits(m, r, product.category) })) };
+    }
     const twin = await this.prisma.twin.findFirst({ where: { userId, deletedAt: null }, orderBy: { createdAt: "desc" } });
-    return { recommendation: twinSizeRecommendation(twin?.size ?? null, sizes), sizes, hasProfile: Boolean(m) };
+    const estimate = twinSizeRecommendation(twin?.size ?? null, sizes);
+    return { recommendation: estimate && withFit(estimate, fit, sizes), sizes, hasProfile: Boolean(m) };
   }
 }
 

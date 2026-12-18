@@ -6,7 +6,7 @@ const fabric = seedDir + readdirSync(seedDir).find((f) => f.includes("indigo"));
 const { page, shot, finish } = await start("s3");
 
 // Anonymous: the Muse understands before sign-in
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.getByRole("heading", { name: /occasion/i }).waitFor();
 await shot("muse-anon");
 await page.locator("footer button[title]").click();
@@ -20,10 +20,12 @@ await shot("muse-anon-chips");
 await signIn(page, `07883${String(Date.now()).slice(-5)}`);
 await page.goto(`${BASE}/mirror`);
 await page.getByRole("switch").check({ force: true });
+await page.getByRole("radio", { name: "Woman" }).click(); // gender
+await page.getByRole("button", { name: /Use my photo/ }).click();
 await page.getByText(/synthetic demo persona/i).click();
 await page.getByRole("button", { name: "Persona 3" }).click();
 await page.getByText(/your twin is ready/i).waitFor({ timeout: 20000 });
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.locator("footer button[title]").click();
 await page.getByPlaceholder(/type what you need|andika/i).fill("Ndashaka imyenda yo kwambara mu bukwe ku wa gatandatu, itarenze 50,000");
 const t0 = Date.now();
@@ -46,14 +48,14 @@ await page.locator('section[aria-label="Look 4 of 9"] img[alt*="AI preview"]').d
 await page.locator('section[aria-label="Look 4 of 9"]').getByRole("button", { name: "Saved" }).waitFor();
 
 // Snap a fabric
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.locator('input[type=file][capture="environment"]').setInputFiles(fabric);
 await page.waitForURL(/snap=/);
 await page.locator('section[aria-label="Look 1 of 9"] img[alt*="AI preview"]').waitFor({ timeout: 30000 });
 await shot("snap-looks");
 
 // Edit a chip
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.locator("footer button[title]").click();
 await page.getByPlaceholder(/type|andika|écrivez/i).fill("blue shirt for the office");
 await page.keyboard.press("Enter");

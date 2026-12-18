@@ -12,6 +12,7 @@ export interface BagLine {
   colourName: string;
   unitPriceRwf: number;
   madeToOrder: boolean;
+  giftFor?: string | null;
   stock: number;
   makerName: string;
   image: string | null;

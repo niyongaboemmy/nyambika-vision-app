@@ -244,7 +244,8 @@ describe("digital wardrobe (E26)", () => {
 
   it("restyles for an event: 3 outfits with the owned shirt, rendered, then a WhatsApp reminder", async (ctx) => {
     if (!aiUp) ctx.skip();
-    const date = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
+    // Three days from today on Kigali's calendar (UTC+2).
+    const date = new Date(Date.now() + 2 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
     const r = await shopper.post("/wardrobe/events").send({ title: "Board presentation", occasion: "office", date, budgetMax: 40000 }).expect(201);
     expect(r.body.looks.length).toBe(3);
     for (const o of r.body.looks) {
@@ -259,7 +260,7 @@ describe("digital wardrobe (E26)", () => {
     // Wait for every outfit to reach a final state (3 layered renders can be slow on a loaded gateway) and for the
     // reminder, which the last render sends right *after* its final status is written.
     const settled = (e: { reminderSentAt: unknown; looks: { status: string }[] }) => !e.looks.some((o) => ["QUEUED", "GENERATING", "GUARDING"].includes(o.status)) && Boolean(e.reminderSentAt);
-    for (const until = Date.now() + 100_000; !settled(ev) && Date.now() < until; ) {
+    for (const until = Date.now() + Number(process.env.RENDER_WAIT_S ?? 100) * 1000; !settled(ev) && Date.now() < until; ) {
       await new Promise((ok) => setTimeout(ok, 500));
       ev = (await shopper.get(`/wardrobe/events/${r.body.id}`)).body;
     }
@@ -274,7 +275,7 @@ describe("digital wardrobe (E26)", () => {
     expect(msg?.body).toMatch(/Board presentation in 3 days: your outfit is ready/);
     const amb = await shopper.get("/wardrobe/ambient").expect(200);
     expect(amb.body.id).toBe(r.body.id);
-  }, 120_000);
+  }, Math.max(120_000, Number(process.env.RENDER_WAIT_S ?? 0) * 3000));
 
   it("rejects past dates and respects the AI kill switch", async () => {
     await shopper.post("/wardrobe/events").send({ occasion: "office", date: "2020-01-01" }).expect(400);

@@ -12,7 +12,7 @@ export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
 /** Browser bar colours per resolved theme (shopper surface). */
-const META = { dark: "#0B0A0F", light: "#FBF6F0" } as const;
+const META = { dark: "#0D0B0A", light: "#FAF8F5" } as const;
 
 function readPref(): ThemePref {
   if (typeof document === "undefined") return "system";

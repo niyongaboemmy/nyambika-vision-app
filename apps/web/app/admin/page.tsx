@@ -15,6 +15,8 @@ import { Group, GroupRow, MoreActions } from "@/components/ios";
 // Lazy (below the fold / on demand): keeps this route's first-load JS small.
 const InferencePanel = dynamic(() => import("@/components/inference-panel").then((m) => m.InferencePanel), { ssr: false, loading: () => <Skeleton className="h-72" /> });
 
+const TryOnPanel = dynamic(() => import("@/components/tryon-admin").then((m) => m.TryOnPanel), { ssr: false, loading: () => <Skeleton className="h-72" /> });
+
 interface Overview {
   pages: Record<string, number>;
   products: number;
@@ -56,6 +58,7 @@ export default function Admin() {
         {tab === "Overview" && <OverviewTab />}
         {tab === "Verify" && <VerifyTab />}
         {tab === "Moderation" && <ModerationTab />}
+        {tab === "Try-on" && <TryOnPanel />}
         {tab === "Migration" && <MigrationTab />}
         {tab === "Flags & models" && <FlagsTab />}
         {tab === "Outbox" && <OutboxTab />}
@@ -394,11 +397,11 @@ function MigrationTab() {
             </p>
             <p className="text-sm text-cocoa-2">Legacy JSON · hidden</p>
           </div>
-          <a href="/admin/network" className="st-press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-2xl px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">
+          <a href="/admin/network" className="st-press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">
             Network <Icon name="chevron" className="size-4" />
           </a>
         </div>
-        <label className={`st-press flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-paper-3 bg-paper text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy ? "opacity-50" : ""}`}>
+        <label className={`st-press flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-dashed border-paper-3 bg-paper text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy ? "opacity-50" : ""}`}>
           <Icon name="upload" className="size-4" />
           {busy ? "Importing…" : "Choose bundle (.json)"}
           <input type="file" accept="application/json,.json" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
@@ -453,7 +456,7 @@ function MigrationTab() {
                     {i.status === "SIGNED_OFF" && <SButton onClick={() => act(i.id, "go-live")}>Go live + redirect</SButton>}
                     {i.status === "LIVE" && <SButton variant="outline" onClick={() => act(i.id, "rollback")}>Roll back</SButton>}
                     {i.status === "SIGNED_OFF" && <MoreActions label={`More for ${i.page?.name ?? "page"}`} title={i.page?.name} actions={[{ label: "Roll back", icon: "rotate", destructive: true, onSelect: () => act(i.id, "rollback") }]} />}
-                    <a href={i.reviewUrl} target="_blank" rel="noreferrer" className="st-press ml-auto inline-flex min-h-11 items-center gap-1 rounded-2xl px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">
+                    <a href={i.reviewUrl} target="_blank" rel="noreferrer" className="st-press ml-auto inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">
                       Open review link <Icon name="chevron" className="size-4" />
                     </a>
                   </div>

@@ -72,7 +72,7 @@ export function AttrSuggest({ productId, canEdit, onApplied }: { productId: stri
               {ok ? (
                 <span className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-emerald-50 px-3 text-sm font-bold text-mint-ink"><Icon name="check" className="size-4" /> {s.matches ? "Matches" : "Added"}</span>
               ) : s.apply && canEdit ? (
-                <button type="button" disabled={busy !== null} onClick={() => use(s)} className="st-press inline-flex min-h-11 items-center rounded-xl bg-violet-ink px-4 text-sm font-bold text-white disabled:opacity-50">
+                <button type="button" disabled={busy !== null} onClick={() => use(s)} className="st-press inline-flex min-h-11 items-center rounded-full bg-violet-ink px-4 text-sm font-bold text-white disabled:opacity-50">
                   {busy === s.field ? "Saving…" : s.field === "pattern" ? "Add tag" : "Use"}
                 </button>
               ) : (

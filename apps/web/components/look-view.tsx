@@ -168,11 +168,12 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
       ref={root}
       // Portalled sheets (morph ring, buy) bubble React events through this tree: only swipe on real DOM descendants.
       onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && bind().onPointerDown(e)}
-      className="theme-media relative h-full w-full touch-pan-y overflow-hidden bg-black text-txt"
+      className="lk theme-media relative h-full w-full touch-pan-y overflow-hidden bg-black text-txt"
       style={{ transform: dx ? `translateX(${dx * 0.35}px)` : undefined, transition: dx ? "none" : `transform 420ms ${SPRING}` }}
     >
       {/* Media: full bleed, under the status bar and the home indicator. Parallax comes from --p on the section. */}
-      <div className="absolute inset-0" onClick={tap}>
+      {look.image && <img src={look.image} alt="" aria-hidden loading="lazy" draggable={false} className="pointer-events-none absolute inset-0 hidden size-full scale-125 object-cover opacity-35 blur-3xl lg:block" />}
+      <div className="lk-stage absolute inset-0" onClick={tap}>
         {look.status === "DELIVERED" && look.image ? (
           <img
             src={look.image}
@@ -211,7 +212,7 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
           <div className="absolute inset-0 grid place-items-center p-8">
             <p className={`inline-flex max-w-[280px] items-center gap-2 rounded-2xl px-4 py-3 text-center text-sm text-white ${MATERIAL}`}>
               <Icon name="eyeOff" className="size-4 shrink-0" />
-              {t("looks.withheld")}
+              {t(look.offline ? "looks.offline" : look.status === "FAILED" ? "looks.failed" : "looks.withheld")}
             </p>
           </div>
         )}
@@ -221,15 +222,15 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
       </div>
 
       {/* Legibility scrims (the stream is a dark stage in both themes). */}
-      <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/60 via-black/25 to-transparent ${chromeCls}`} />
-      <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-black/80 via-black/35 to-transparent ${chromeCls}`} />
+      <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/60 via-black/25 to-transparent lg:hidden ${chromeCls}`} />
+      <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-black/80 via-black/35 to-transparent lg:hidden ${chromeCls}`} />
 
       {/* Top bar: ONE compact line — back · intent + page position · AI chip (the AI chip never hides). */}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)]">
+      <div className="lk-top absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-4 pt-[max(env(safe-area-inset-top),12px)]">
         {/* Back: the screen the shopper came from (Muse, Maker Space, wardrobe…), the Muse for a deep link. */}
         <a
           inert={!chrome}
-          href="/"
+          href="/muse"
           aria-label="Back"
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -258,7 +259,7 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
       {/* Right rail: glass circles, SF-like glyphs; names on the buttons, captions tiny or on long-press. */}
       <div
         inert={!chrome}
-        className={`absolute right-4 z-10 flex flex-col items-center justify-center gap-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] bottom-[calc(max(13dvh,128px)+max(env(safe-area-inset-bottom),14px)-6px)] ${chromeCls}`}
+        className={`lk-rail absolute right-4 z-10 flex flex-col items-center justify-center gap-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] bottom-[calc(max(13dvh,128px)+max(env(safe-area-inset-bottom),14px)-6px)] ${chromeCls}`}
         style={enter}
       >
         <RailButton label={look.saved ? t("looks.saved") : t("looks.save")} onClick={onSave} active={look.saved}>
@@ -287,11 +288,33 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
           (the gateway's baked AI tag sits there) — the in-app AI chip above stays the visible label. */}
       <div
         inert={!chrome}
-        className={`absolute inset-x-0 bottom-0 z-10 ${chromeCls}`}
+        className={`lk-panel absolute inset-x-0 bottom-0 z-10 ${chromeCls}`}
         style={enter}
       >
-        <div className={`rounded-t-[28px] px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3.5 ${MAT_BASE} border-x-0 border-b-0 bg-black/55`} style={{ minHeight: "max(13dvh, 128px)" }}>
-          <Link href={makerHref} className="flex min-h-11 min-w-0 items-center gap-3 rounded-2xl outline-offset-4">
+        <div className={`rounded-t-[28px] px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3.5 ${MAT_BASE} border-x-0 border-b-0 bg-black/55 min-h-[max(13dvh,128px)] lg:rounded-[32px] lg:p-6`}>
+          {/* Desktop has room for the piece itself: title and its real colours, one click each. */}
+          <div className="mb-5 hidden lg:block">
+            <h1 className="font-display text-[32px] font-bold leading-[1.1] tracking-[-0.02em] text-white">{look.product.title}</h1>
+            <p className="mt-1.5 text-[15px] text-white/75">{look.variant.colourName}</p>
+            {look.variants.length > 1 && (
+              <div className="mt-4 flex flex-wrap gap-3" role="group" aria-label={t("looks.colours")}>
+                {look.variants.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-label={v.colourName}
+                    title={v.colourName}
+                    aria-pressed={v.id === look.variant.id}
+                    onClick={() => v.id !== look.variant.id && onVariant(v.id)}
+                    className={`hit press size-10 rounded-full ${v.id === look.variant.id ? "ring-2 ring-gold ring-offset-4 ring-offset-black/60" : "ring-1 ring-white/30"}`}
+                    style={{ background: v.colourHex }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+          <Link href={makerHref} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl outline-offset-4">
             <Avatar name={look.maker.name} size={40} />
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-1.5 font-display text-[17px] font-black leading-tight text-white">
@@ -310,9 +333,11 @@ export function LookView({ look, index, total, intentLabel, onSave, onVariant, p
             </span>
             <Icon name="chevron" className="size-4 shrink-0 text-white/60" />
           </Link>
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <Link href={`${makerHref}/showroom`} aria-label={`Showroom: ${look.maker.name}`} title="3D showroom" className="press hit grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-white"><Icon name="cube" className="size-5" /></Link>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3 lg:mt-5">
             <p className="min-w-0 text-white">
-              <span className="block font-display text-xl font-black leading-tight tabular-nums">
+              <span className="block font-display text-xl font-black leading-tight tabular-nums lg:text-2xl">
                 <LookPrice handle={look.maker.handle} productId={look.product.id} priceRwf={look.product.priceRwf} />
               </span>
               <span className="block truncate text-[13px] text-white/75">{look.product.madeToOrder ? "Made to measure" : look.product.title}</span>

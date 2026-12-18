@@ -56,7 +56,7 @@ export function AmbientOrder({ order }: { order: OrderView }) {
   return (
     <section className="glass relative overflow-hidden rounded-3xl p-4" aria-live="polite" data-testid="ambient-order">
       <div className="flex items-start gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-terra to-violet text-[#fff] shadow-[0_6px_20px_rgba(139,92,246,.35)]" aria-hidden>
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-terra to-terra-2 text-[#fff] shadow-[0_6px_20px_rgba(192,86,43,.35)]" aria-hidden>
           <Icon name={stopped ? "pause" : ICON[state.kind as keyof typeof ICON] ?? "bag"} filled className="size-6" />
         </span>
         <div className="min-w-0 flex-1">

@@ -16,13 +16,13 @@ export const MATERIAL = `${MAT_BASE} bg-black/35`;
 /** Full-bleed loading state for the stream and try-on (same anatomy as the final screen). */
 export function LooksSkeleton() {
   return (
-    <div role="status" aria-label="Loading" className="theme-media relative mx-auto h-dvh w-full max-w-[480px] overflow-hidden bg-black">
-      <div data-skeleton aria-hidden className="skeleton absolute inset-0 rounded-none" />
-      <div aria-hidden className="absolute inset-x-0 top-0 grid grid-cols-[44px_1fr_44px] items-center px-3 pt-[max(env(safe-area-inset-top),12px)]">
+    <div role="status" aria-label="Loading" className="lk theme-media relative mx-auto h-dvh w-full max-w-[480px] overflow-hidden bg-black md:max-w-[576px] lg:max-w-none">
+      <div data-skeleton aria-hidden className="lk-stage skeleton absolute inset-0 rounded-none" />
+      <div aria-hidden className="lk-top absolute inset-x-0 top-0 grid grid-cols-[44px_1fr_44px] items-center px-3 pt-[max(env(safe-area-inset-top),12px)]">
         <span className={`size-10 rounded-full ${MATERIAL}`} />
         <span className={`mx-auto h-7 w-24 rounded-full ${MATERIAL}`} />
       </div>
-      <div aria-hidden className={`absolute inset-x-0 bottom-0 rounded-t-[28px] ${MAT_BASE} bg-black/55`} style={{ height: "max(13dvh, 128px)" }} />
+      <div aria-hidden className="lk-panel absolute inset-x-0 bottom-0"><div className={`h-[max(13dvh,128px)] rounded-t-[28px] ${MAT_BASE} bg-black/55 lg:h-[280px] lg:rounded-[32px]`} /></div>
     </div>
   );
 }

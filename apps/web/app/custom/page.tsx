@@ -15,10 +15,10 @@ export default function CustomOrders() {
   return (
     <Screen>
       <TopBar back="/" title={t("tailor.myOrders")} />
-      <main className="space-y-3 px-4 pb-10">
+      <main className="grid grid-cols-1 content-start gap-3 md:grid-cols-2 lg:gap-5 xl:grid-cols-3 px-4 pb-10 lg:px-0">
         {!data && [0, 1].map((i) => <div key={i} className="h-28 rounded-3xl skeleton" />)}
         {data?.length === 0 && (
-          <EmptyState icon="scissors" title="Nothing tailor-made yet" action={<Link href="/makers" className="glass press inline-flex min-h-11 items-center rounded-2xl px-4 text-sm font-semibold">Browse tailors →</Link>}>
+          <EmptyState icon="scissors" title="Nothing tailor-made yet" action={<Link href="/makers" className="glass press inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Browse tailors →</Link>}>
             On a tailor&apos;s look, tap <b>Morph</b> or <b>Sew</b>
           </EmptyState>
         )}

@@ -78,7 +78,7 @@ describe("device token lifecycle", () => {
     const vapid = await request(app.getHttpServer()).get("/push/vapid").expect(200);
     expect(vapid.body.publicKey).toMatch(/^[A-Za-z0-9_-]{80,}$/);
 
-    const a = await login(`0786${uniq}1`);
+    const a = await login(`0786${uniq.slice(-5)}1`);
     await a.agent.post("/push/devices").send({ ...webSub("1"), token: "http://insecure.example/x1234567890" }).expect(400);
     const d1 = await a.agent.post("/push/devices").send(android("1")).expect(201);
     expect(d1.body.device).toMatchObject({ platform: "ANDROID", kind: "DEVICE" });
@@ -90,7 +90,7 @@ describe("device token lifecycle", () => {
     expect(live.map((d) => d.token)).toEqual([`fcm-android-${uniq}-rotated-xxxxxxxx`]);
 
     // A shared phone: the token follows whoever signed in last.
-    const b = await login(`0786${uniq}2`);
+    const b = await login(`0786${uniq.slice(-5)}2`);
     await b.agent.post("/push/devices").send({ ...android("1"), token: `fcm-android-${uniq}-rotated-xxxxxxxx` }).expect(201);
     expect((await a.agent.get("/push").expect(200)).body.devices).toHaveLength(0);
     expect((await b.agent.get("/push").expect(200)).body.devices).toHaveLength(1);
@@ -106,7 +106,7 @@ describe("device token lifecycle", () => {
   });
 
   it("validates live-activity tokens (iOS only, tied to an order)", async () => {
-    const a = await login(`0786${uniq}3`);
+    const a = await login(`0786${uniq.slice(-5)}3`);
     await a.agent.post("/push/devices").send({ installationId: `ios_${uniq}_3`, platform: "IOS", transport: "APNS", kind: "LIVE_ACTIVITY", token: "ab".repeat(32) }).expect(400);
     await a.agent.post("/push/devices").send({ installationId: `ios_${uniq}_3`, platform: "IOS", transport: "APNS", kind: "LIVE_ACTIVITY", orderId: "o-1", token: "ab".repeat(32) }).expect(201);
   });
@@ -115,14 +115,14 @@ describe("device token lifecycle", () => {
 describe("order lifecycle fan-out", () => {
   it("pushes paid → progress → shipped → delivered to web, Android and the iOS live activity", async () => {
     const { owner, variantId } = await freshProduct("1");
-    const s = await login(`0787${uniq}1`);
+    const s = await login(`0787${uniq.slice(-5)}1`);
     await s.agent.post("/push/devices").send(webSub("o1")).expect(201);
     await s.agent.post("/push/devices").send(android("o1")).expect(201);
     const ios = { installationId: `ios_${uniq}_o1`, platform: "IOS" };
     await s.agent.post("/push/devices").send({ ...ios, transport: "APNS", token: `apns-ios-${uniq}-xxxxxxxxxxxx` }).expect(201);
     await s.agent.post("/push/devices").send({ ...ios, transport: "APNS", kind: "LIVE_ACTIVITY_START", token: "cd".repeat(32) }).expect(201);
 
-    const order = await s.agent.post("/orders").set("idempotency-key", `push-${uniq}-1`).send({ variantId, size: "M", delivery: "DELIVERY", address: "KG 11 Ave, Kigali", wallet: "MTN_MOMO", payerPhone: e164(`0787${uniq}1`) }).expect(201);
+    const order = await s.agent.post("/orders").set("idempotency-key", `push-${uniq}-1`).send({ variantId, size: "M", delivery: "DELIVERY", address: "KG 11 Ave, Kigali", wallet: "MTN_MOMO", payerPhone: e164(`0787${uniq.slice(-5)}1`) }).expect(201);
     expect(rec.sent).toHaveLength(0); // nothing while waiting for the PIN
     const pay = await prisma.payment.findFirstOrThrow({ where: { orderId: order.body.id } });
     await payments.settle(pay.providerRef, "SUCCESSFUL", {});
@@ -162,7 +162,7 @@ describe("order lifecycle fan-out", () => {
 
   it("respects preferences: orders off silences alerts; live activity off keeps phone alerts only", async () => {
     const { variantId } = await freshProduct("2");
-    const s = await login(`0787${uniq}2`);
+    const s = await login(`0787${uniq.slice(-5)}2`);
     await s.agent.post("/push/devices").send(webSub("p2")).expect(201);
     const ios = { installationId: `ios_${uniq}_p2`, platform: "IOS" };
     await s.agent.post("/push/devices").send({ ...ios, transport: "APNS", token: `apns-ios-${uniq}-p2-xxxxxxxx` }).expect(201);
@@ -170,7 +170,7 @@ describe("order lifecycle fan-out", () => {
     expect((await s.agent.put("/push/prefs").send({ liveActivity: false }).expect(200)).body.prefs).toMatchObject({ liveActivity: false, orders: true });
     await s.agent.put("/push/prefs").send({ orders: "yes" }).expect(400);
 
-    const o = await s.agent.post("/orders").set("idempotency-key", `push-${uniq}-2`).send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0787${uniq}2`) }).expect(201);
+    const o = await s.agent.post("/orders").set("idempotency-key", `push-${uniq}-2`).send({ variantId, size: "M", delivery: "PICKUP", wallet: "MTN_MOMO", payerPhone: e164(`0787${uniq.slice(-5)}2`) }).expect(201);
     await payments.settle((await prisma.payment.findFirstOrThrow({ where: { orderId: o.body.id } })).providerRef, "SUCCESSFUL", {});
     expect(rec.sent.map((x) => x.target.kind).sort()).toEqual(["DEVICE", "DEVICE"]);
 
@@ -182,7 +182,7 @@ describe("order lifecycle fan-out", () => {
   });
 
   it("revokes endpoints the provider reports as gone", async () => {
-    const s = await login(`0787${uniq}3`);
+    const s = await login(`0787${uniq.slice(-5)}3`);
     await s.agent.post("/push/devices").send(webSub("g3")).expect(201);
     rec.gone.add(webSub("g3").token);
     const r = await push.event(s.userId, "look.ready", { url: "/saved", refId: `g-${uniq}`, vars: { item: "Dress" } });
@@ -195,7 +195,7 @@ describe("order lifecycle fan-out", () => {
 
 describe("other events", () => {
   it("look ready, wardrobe reminder and quote are localised; poll votes are throttled; categories filter", async () => {
-    const s = await login(`0787${uniq}4`);
+    const s = await login(`0787${uniq.slice(-5)}4`);
     await s.agent.post("/push/devices").send(webSub("e4")).expect(201);
     await s.agent.patch("/auth/me").send({ locale: "rw" }).expect(200);
 
@@ -217,7 +217,7 @@ describe("other events", () => {
 
 describe("privacy", () => {
   it("exports devices and preferences without tokens, and account deletion removes them", async () => {
-    const s = await login(`0787${uniq}5`);
+    const s = await login(`0787${uniq.slice(-5)}5`);
     await s.agent.post("/push/devices").send(android("x5")).expect(201);
     await s.agent.put("/push/prefs").send({ looks: false }).expect(200);
     const ex = await s.agent.get("/privacy/export").expect(200);

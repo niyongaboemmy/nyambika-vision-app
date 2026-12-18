@@ -23,6 +23,9 @@ export interface AskRequest {
   image: string | null;
   /** Delivered morph render; only shared when the shopper ticks the box. */
   renderId: string | null;
+  /** A garment the shopper brought (snapped, or from their fabric): its look is the preview, offered when
+   * `renderId` is set (to the piece's id) because the look is ready. */
+  ownPieceId?: string;
   spec: MorphSpec | null;
   colour?: string | null;
   required?: string[];
@@ -88,7 +91,8 @@ export function AskTailorSheet({ open, onClose, request }: { open: boolean; onCl
           variantId: request.variantId,
           serviceId: request.serviceId,
           spec: request.spec ?? undefined,
-          renderId: sharePreview ? request.renderId : undefined,
+          renderId: sharePreview && !request.ownPieceId ? request.renderId : undefined,
+          ownPieceId: request.ownPieceId,
           sharePreview: sharePreview && Boolean(request.renderId),
           shareMeasurements,
           size: size ?? undefined,
@@ -106,7 +110,7 @@ export function AskTailorSheet({ open, onClose, request }: { open: boolean; onCl
   const chips = request.spec ? specChips(request.spec, request.colour) : request.colour ? [request.colour] : [];
   return (
     <Sheet open={open} onClose={() => !busy && onClose()}>
-      <div className="max-h-[78dvh] overflow-y-auto overscroll-contain pr-1">
+      <div>
         <div className="flex gap-3">
           {request.image ? (
             <img src={request.image} alt="" className="h-28 w-20 shrink-0 rounded-2xl bg-black/40 object-cover" />
@@ -125,7 +129,7 @@ export function AskTailorSheet({ open, onClose, request }: { open: boolean; onCl
 
         {request.sizes && request.sizes.length > 0 && (
           <fieldset className="mt-4">
-            <legend className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-mut">Usual size (optional)</legend>
+            <legend className="field-label">Usual size (optional)</legend>
             <div className="flex flex-wrap gap-2">
               {request.sizes.map((s) => <Chip key={s} active={size === s} onClick={() => setSize(size === s ? null : s)}>{s}</Chip>)}
             </div>
@@ -159,7 +163,7 @@ export function AskTailorSheet({ open, onClose, request }: { open: boolean; onCl
                     inputMode="decimal"
                     value={draft[k] ?? ""}
                     onChange={(e) => setDraft({ ...draft, [k]: e.target.value === "" ? undefined : Number(e.target.value.replace(",", ".")) })}
-                    className="mt-0.5 h-11 w-full rounded-xl bg-black/40 px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                    className="field mt-0.5"
                   />
                 </label>
               ))}
@@ -169,8 +173,8 @@ export function AskTailorSheet({ open, onClose, request }: { open: boolean; onCl
         )}
 
         <label className="mt-4 block">
-          <span className="text-xs font-semibold uppercase tracking-widest text-mut">Note for {first} (optional)</span>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="e.g. For my sister's gusaba on 20 Dec" className="glass mt-1 w-full rounded-2xl px-4 py-3 outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-gold" />
+          <span className="field-label">Note for {first} (optional)</span>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="e.g. For my sister's gusaba on 20 Dec" className="field mt-2" />
         </label>
         <ErrorNote error={error} />
       </div>

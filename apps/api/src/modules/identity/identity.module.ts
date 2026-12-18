@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Module, Patch, Post, Req, Res, HttpException, UnauthorizedException } from "@nestjs/common";
-import { OtpRequest, OtpVerify, Locale, signInPhone, type RegionCode } from "@nyambika/contracts";
+import { GenderInput, FITS, OtpRequest, OtpVerify, Locale, signInPhone, type RegionCode } from "@nyambika/contracts";
 import type { Request, Response } from "express";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import { parse } from "../../common/zod";
 import { config } from "../../config";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-/** Per-country rules from the sign-in selector (hardening pass 1); Rwanda keeps the original 07… → +250 reading. */
+/** Per-country rules from the sign-in selector (hardening pass 1). */
 const normalisePhone = (p: string, country?: RegionCode) => {
   const r = signInPhone(p, country);
   if (!r.ok) throw new BadRequestException({ message: r.message, code: "PHONE_INVALID" });
@@ -122,7 +122,7 @@ export class AuthController {
 
   @Patch("me")
   async updateMe(@CurrentUser() user: AuthUser, @Body() body: unknown) {
-    const input = parse(z.object({ name: z.string().min(1).max(60).optional(), locale: Locale.optional() }), body);
+    const input = parse(z.object({ name: z.string().min(1).max(60).optional(), locale: Locale.optional(), wears: GenderInput.optional(), fit: z.enum(FITS).optional() }), body);
     await this.prisma.user.update({ where: { id: user.id }, data: input });
     return { user: await this.profile(user.id) };
   }
@@ -142,6 +142,8 @@ export class AuthController {
       phone: u.phone,
       name: u.name,
       locale: u.locale,
+      wears: u.wears,
+      fit: u.fit,
       isHost: await this.access.isHost(u.id),
       hasTwin: Boolean(twin),
       twinSize: twin?.size ?? null,

@@ -49,6 +49,8 @@ await signIn(page, phone);
 // Measurement profile (also what the tailor will see while shared): an L body.
 await call(page, "PUT", "/measurements", { measurements: { heightCm: 167, bustCm: 97, waistCm: 80, hipsCm: 104 }, consent: true });
 await page.goto(`${BASE}/mirror/3d`);
+await page.getByRole("radio", { name: "Woman" }).click(); // gender
+await page.getByRole("button", { name: /Use my photo/ }).click();
 await page.getByRole("switch", { name: /consent to creating my private 3d twin/i }).waitFor();
 await page.getByText("Private 3D twin").click();
 await page.getByRole("button", { name: "Continue" }).click();

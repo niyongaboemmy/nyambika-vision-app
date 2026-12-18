@@ -216,7 +216,7 @@ function ZoneSheet({ open, currency, pageId, onClose, onSaved }: { open: boolean
         <Field label="Zone" group>
           <div className="grid grid-cols-2 gap-2">
             {PRESETS.map((p, i) => (
-              <button key={p.name} type="button" aria-pressed={preset === i} onClick={() => setPreset(i)} className={`st-press min-h-12 rounded-2xl px-3 text-sm font-bold ring-1 ring-inset ${preset === i ? "bg-cocoa text-white ring-cocoa" : "bg-white text-cocoa ring-transparent"}`}>{p.name}</button>
+              <button key={p.name} type="button" aria-pressed={preset === i} onClick={() => setPreset(i)} className={`st-press min-h-12 rounded-full px-3 text-sm font-bold ring-1 ring-inset ${preset === i ? "bg-cocoa text-white ring-cocoa" : "bg-white text-cocoa ring-transparent"}`}>{p.name}</button>
             ))}
           </div>
         </Field>

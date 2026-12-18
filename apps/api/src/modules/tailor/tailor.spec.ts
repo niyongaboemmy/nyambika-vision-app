@@ -5,7 +5,9 @@ import {
   MorphTemplateInput,
   offered,
   quantizeHue,
+  bodySize,
   recommendSize,
+  withFit,
   shareActive,
   shareExpiry,
   twinSizeRecommendation,
@@ -79,6 +81,22 @@ describe("size recommendation (E32, FR-SIZE-02)", () => {
     const r = recommendSize({ bustCm: 90, waistCm: 72, hipsCm: 96 }, chart, "dress")!;
     expect(r).toMatchObject({ size: "M", confidence: "high", basis: "PROFILE" });
     expect(r.notes).toEqual(["True to your measurements"]);
+  });
+
+  it("everyday size from a body, by gender", () => {
+    const body = { bustCm: 98, waistCm: 84, hipsCm: 98 };
+    expect(bodySize(body, "MEN")).toBe("M");
+    expect(bodySize(body, "WOMEN")).toBe("L");
+    expect(bodySize({ heightCm: 180 }, "MEN")).toBeNull();
+  });
+
+  it("fit moves the advice, but never into a tight size", () => {
+    const sizes = chart.map((c) => c.size);
+    const m = recommendSize({ bustCm: 90, waistCm: 72, hipsCm: 96 }, chart, "dress")!;
+    expect(withFit(m, "REGULAR", sizes)).toBe(m);
+    expect(withFit(m, "LOOSE", sizes).size).toBe("L");
+    expect(withFit(m, "CLOSE", sizes).size).toBe("M"); // M already fits: S would be tight
+    expect(withFit(m, "LOOSE", ["S", "M"]).size).toBe("M"); // nothing larger on offer
   });
 
   it("snug at hips → recommends the size that fits the tightest area and notes it", () => {

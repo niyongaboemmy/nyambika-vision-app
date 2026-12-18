@@ -8,6 +8,7 @@ import { ConsentService } from "../../common/consent.service";
 import { kigaliDayStart, nextKigaliMidnight } from "../../common/kigali-day";
 import { aiSpend } from "../../common/metrics";
 import { MeteringService } from "../../common/metering.service";
+import { assertSuits, audiencesFor, wearsOf } from "../../common/audience";
 import { PrismaService } from "../../common/prisma.service";
 import { StorageService } from "../../common/storage.service";
 import { config } from "../../config";
@@ -15,6 +16,8 @@ import { GenerationService } from "../looks/generation.service";
 import { MeasurementsService } from "../tailor/measurements";
 import { decryptField, encryptField } from "../tailor/crypto";
 import { TwinService } from "../twin/twin.module";
+import { IntentService } from "../intent/intent.module";
+import { alike, closest, find, forShopper, palette, spread, taste, unit, type Piece, type Scored, type Signal } from "./shelf";
 import { clampPersona, personaSet } from "../twin/personas";
 import {
   AVATAR_3D,
@@ -80,6 +83,8 @@ export interface AvatarParams {
   size_estimate?: string;
   body_size?: string;
   skin_hex?: string;
+  /** Size table behind the values that were not measured. */
+  cut?: "WOMEN" | "MEN";
 }
 
 interface CaptureBundle {
@@ -88,6 +93,11 @@ interface CaptureBundle {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Most garments sent to the shelf at once. */
+const SHELF = 60;
+/** Kinds that can be tried on a photo. */
+const WEARABLE = new Set(["dress", "umushanana", "skirt", "shirt", "top", "t-shirt", "jacket"]);
 
 /**
  * 3D twin (E33, FR-AVA-01..06) and 3D try-on (E34, FR-FIT-01/04).
@@ -108,6 +118,7 @@ export class Twin3dService implements OnModuleInit {
     private generations: GenerationService,
     private twins: TwinService,
     private measurements: MeasurementsService,
+    private intents: IntentService,
   ) {}
 
   onModuleInit() {
@@ -256,7 +267,7 @@ export class Twin3dService implements OnModuleInit {
     const p = this.params(base);
     return this.create(userId, base.source === "MEASUREMENTS" ? "MEASUREMENTS" : (base.source as AvatarSource), {
       persona: base.persona ?? undefined,
-      params: { skin_rgb: p.skin_rgb, measurements: { ...(p.measurements ?? {}), ...overrides } },
+      params: { skin_rgb: p.skin_rgb, cut: p.cut, measurements: { ...(p.measurements ?? {}), ...overrides } },
     });
   }
 
@@ -275,6 +286,8 @@ export class Twin3dService implements OnModuleInit {
     const row = await this.prisma.avatar3d.update({ where: { id }, data: { status: "BUILDING", progress: 10 } });
     try {
       const given = this.params(row);
+      const wears = await wearsOf(this.prisma, row.userId);
+      const cut = wears === "MEN" || wears === "WOMEN" ? wears : given.cut;
       const [profile, twin] = await Promise.all([this.measurements.profile(row.userId), this.twins.current(row.userId)]);
       const bundle: CaptureBundle | null = row.framesPath
         ? JSON.parse((await this.storage.readEncrypted(row.framesPath, row.framesIv!, row.framesTag!)).toString())
@@ -284,6 +297,7 @@ export class Twin3dService implements OnModuleInit {
         yaw_deg: bundle?.yaws ?? [],
         measurements: { ...(profile ?? {}), ...(given.measurements ?? {}) },
         size_estimate: twin?.size ?? undefined,
+        cut,
         skin_rgb: bundle ? undefined : given.skin_rgb,
         request_id: `avatar3d-${id}`,
       });
@@ -310,6 +324,7 @@ export class Twin3dService implements OnModuleInit {
         skin_hex: r.skin_hex,
         size_estimate: r.size_estimate,
         body_size: r.body_size,
+        cut,
       };
       await this.metering.record(AVATAR_COST.kind, "FREE_QUOTA", AVATAR_COST.costRwf, row.userId, null, id);
       aiSpend.inc({ kind: AVATAR_COST.kind }, AVATAR_COST.costRwf);
@@ -393,6 +408,7 @@ export class Twin3dService implements OnModuleInit {
     const avatar = await this.ready(userId);
     if (!avatar) throw new BadRequestException({ message: "Build your 3D twin first.", code: "NO_AVATAR" });
     const v = await this.variant(variantId);
+    assertSuits(v.product.audience, await wearsOf(this.prisma, userId));
     if (!supports3dTryOn(v.product.category) || !v.cutoutPath) {
       throw new BadRequestException({ message: "3D try-on isn't available for this piece yet.", code: "UNSUPPORTED" });
     }
@@ -455,38 +471,91 @@ export class Twin3dService implements OnModuleInit {
     }
   }
 
-  /** Pieces to dress the twin with: the shopper's recent looks first, then a few published dresses (new shoppers). */
-  async wardrobe(userId: string) {
-    const looks = await this.prisma.look.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 40, select: { variantId: true, id: true } });
-    const seen = new Set<string>();
-    const ids = looks.map((l) => l.variantId).filter((v) => !seen.has(v) && seen.add(v));
-    const fromLooks = await this.prisma.variant.findMany({
-      where: { id: { in: ids }, cutoutPath: { not: null }, product: { status: "PUBLISHED" } },
-      include: { product: { select: { id: true, title: true, category: true } } },
-    });
-    const ordered = ids.map((id) => fromLooks.find((v) => v.id === id)).filter((v): v is NonNullable<typeof v> => Boolean(v && supports3dTryOn(v.product.category)));
-    let items = ordered.slice(0, 8).map((v) => ({ ...v, fromLook: true }));
-    if (items.length < 4) {
-      const more = await this.prisma.variant.findMany({
-        where: { cutoutPath: { not: null }, id: { notIn: items.map((i) => i.id) }, product: { status: "PUBLISHED", category: { in: ["dress", "umushanana", "skirt", "shirt"] } } },
-        include: { product: { select: { id: true, title: true, category: true } } },
-        orderBy: { id: "asc" },
-        take: 24,
-      });
-      const byProduct = new Map<string, (typeof more)[number]>();
-      for (const v of more) if (!byProduct.has(v.productId)) byProduct.set(v.productId, v);
-      items = [...items, ...[...byProduct.values()].slice(0, 6 - items.length).map((v) => ({ ...v, fromLook: false }))];
-    }
-    return items.map((v) => ({
-      variantId: v.id,
-      productId: v.productId,
-      title: v.product.title,
-      category: v.product.category,
-      colourName: v.colourName,
-      colourHex: v.colourHex,
-      cutout: this.storage.publicUrl(v.cutoutPath),
-      fromLook: v.fromLook,
+  /** Every piece this shopper may try, scored for them (shelf.ts). */
+  private async scored(userId: string) {
+    const audience = { in: audiencesFor(await wearsOf(this.prisma, userId)) };
+    const visible = await this.intents.visiblePageIds(userId);
+    const month = new Date(Date.now() - 60 * 86400_000);
+    const [rows, looks, bought, crowd, twin, profile] = await Promise.all([
+      this.prisma.variant.findMany({
+        where: {
+          cutoutPath: { not: null },
+          OR: [{ stock: { gt: 0 } }, { product: { madeToOrder: true } }],
+          product: { status: "PUBLISHED", readiness: "READY", tryOn: { not: "OFF" }, audience, page: { status: "PUBLISHED" }, ...(visible ? { pageId: { in: [...visible] } } : {}) },
+        },
+        include: { product: { include: { page: { select: { name: true } } } } },
+      }),
+      this.prisma.look.findMany({ where: { userId, OR: [{ savedAt: { not: null } }, { generation: { status: "DELIVERED" } }] }, orderBy: { createdAt: "desc" }, take: 300, select: { variantId: true, savedAt: true, createdAt: true } }),
+      this.prisma.orderItem.findMany({ where: { order: { shopperId: userId } }, select: { variantId: true, order: { select: { createdAt: true } } }, take: 100 }),
+      this.prisma.look.groupBy({ by: ["productId"], where: { createdAt: { gt: month }, generationId: { not: null } }, _count: true }),
+      this.twins.current(userId),
+      this.measurements.view(userId),
+    ]);
+    const prints = await this.prisma.$queryRawUnsafe<{ id: string; look: string }[]>(`SELECT id, embedding::text AS look FROM "Variant" WHERE embedding IS NOT NULL AND id = ANY($1)`, rows.map((r) => r.id));
+    const look = new Map(prints.map((r) => [r.id, unit(JSON.parse(r.look) as number[])]));
+    const cutouts = new Map(rows.map((v) => [v.id, v.cutoutPath]));
+    const pieces: Piece[] = rows.filter((v) => WEARABLE.has(v.product.category.toLowerCase())).map(({ product: p, ...v }) => ({
+      variantId: v.id, productId: p.id, pageId: p.pageId, title: p.title, category: p.category.toLowerCase(), maker: p.page.name, words: [p.description, p.fabric, ...p.styles, ...p.occasions].join(" "),
+      priceRwf: p.priceRwf, colourName: v.colourName, colourHex: v.colourHex, sizes: v.sizes, createdAt: p.createdAt, featured: p.featured, look: look.get(v.id) ?? null,
     }));
+    const t = taste([...(await this.signals(userId, looks, bought)).values()].flat(), pieces);
+    const list = forShopper(pieces, t, new Map(crowd.map((c) => [c.productId, c._count])), profile.size ?? twin?.size ?? null);
+    const view = (found: Scored[]) => found.map(({ piece: p }) => ({
+      ...this.card(p, cutouts.get(p.variantId)!, t.tried.has(p.variantId)),
+      colours: pieces.filter((x) => x.productId === p.productId).map((x) => ({ variantId: x.variantId, name: x.colourName, hex: x.colourHex, cutout: this.storage.publicUrl(cutouts.get(x.variantId)!) })),
+    }));
+    return { list, view };
+  }
+
+  /**
+   * What a shopper did with clothes here, by garment colour: bought 5, shared 4, sent to a poll 2 (+1 a vote, up to 3),
+   * saved 3, tried 1. `looks` and `bought` may be passed when already read.
+   */
+  private async signals(
+    userId: string,
+    looks?: { variantId: string; savedAt: Date | null; createdAt: Date }[],
+    bought?: { variantId: string; order: { createdAt: Date } }[],
+  ) {
+    const [l, b, shared, polled] = await Promise.all([
+      looks ?? this.prisma.look.findMany({ where: { userId, OR: [{ savedAt: { not: null } }, { generation: { status: "DELIVERED" } }] }, orderBy: { createdAt: "desc" }, take: 300, select: { variantId: true, savedAt: true, createdAt: true } }),
+      bought ?? this.prisma.orderItem.findMany({ where: { order: { shopperId: userId } }, select: { variantId: true, order: { select: { createdAt: true } } }, take: 100 }),
+      this.prisma.lookShare.findMany({ where: { userId }, select: { createdAt: true, generation: { select: { variantId: true } } }, take: 100 }),
+      this.prisma.circleOption.findMany({ where: { poll: { ownerId: userId } }, select: { variantId: true, poll: { select: { createdAt: true } }, _count: { select: { votes: true } } }, take: 100 }),
+    ]);
+    const by = new Map<string, Signal[]>();
+    const add = (s: Signal) => by.set(s.variantId, [...(by.get(s.variantId) ?? []), s]);
+    l.forEach((x) => add({ variantId: x.variantId, weight: x.savedAt ? 3 : 1, at: x.createdAt }));
+    b.forEach((x) => add({ variantId: x.variantId, weight: 5, at: x.order.createdAt }));
+    shared.forEach((x) => add({ variantId: x.generation.variantId, weight: 4, at: x.createdAt }));
+    polled.forEach((x) => add({ variantId: x.variantId, weight: 2 + Math.min(3, x._count.votes), at: x.poll.createdAt }));
+    return by;
+  }
+
+  /** The colours this shopper keeps choosing (shelf.ts palette); empty until there is enough to go on. */
+  async colours(userId: string) {
+    const by = await this.signals(userId);
+    const hexes = await this.prisma.variant.findMany({ where: { id: { in: [...by.keys()] } }, select: { id: true, colourHex: true } });
+    return { colours: palette(hexes.flatMap((v) => by.get(v.id)!.map((s) => ({ ...s, hex: v.colourHex })))) };
+  }
+
+  private card(p: Piece, cutout: string, tried: boolean) {
+    return { variantId: p.variantId, productId: p.productId, title: p.title, category: p.category, priceRwf: p.priceRwf, colourName: p.colourName, colourHex: p.colourHex, cutout: this.storage.publicUrl(cutout), fromLook: tried };
+  }
+
+  /** The shelf: for this shopper, or what their words find. */
+  async wardrobe(userId: string, q = "", locale = "en") {
+    const { list, view } = await this.scored(userId);
+    if (!q.trim()) return view(spread(list)).slice(0, SHELF);
+    // The parser reads colours, prices and occasions in the app's languages; names still work without it.
+    const intent = await this.intents.parse(q, "text", locale).catch(() => null);
+    const hits = find(list, q, intent);
+    return hits.length ? view(hits).slice(0, SHELF) : view(closest(list, q, intent)).slice(0, 12).map((w) => ({ ...w, close: true }));
+  }
+
+  /** Pieces that look like a photo. The photo is read once and not kept. */
+  async wardrobeLike(userId: string, photo: Buffer) {
+    const [{ list, view }, { embedding }] = await Promise.all([this.scored(userId), this.ai.post<{ embedding: number[] }>("/v1/embed/image", { image_b64: photo.toString("base64") })]);
+    return view(alike(list, embedding)).slice(0, 12);
   }
 
   // ── private files ─────────────────────────────────────────────────────────

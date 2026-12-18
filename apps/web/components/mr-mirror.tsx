@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArMirror } from "@/components/ar-mirror";
 import type { MirrorEngine, XrMode } from "@/components/mr-engine";
 import { api } from "@/lib/api";
-import type { FitView, GarmentInfo, Twin3dState, WardrobeItem } from "@/lib/twin3d";
+import type { GarmentInfo, WardrobeItem } from "@/lib/twin3d";
 import { hasWebGL2, load3d, prefersReducedMotion, type Garment3d } from "@/lib/xr";
 import { Icon } from "@/components/icons";
 import { Fact, LearnMore } from "@/components/kit";
@@ -18,14 +18,13 @@ export interface MirrorPiece {
   assets: Garment3d[];
 }
 type Support = { ar: boolean; vr: boolean } | null;
-type Body = "synthetic" | "twin";
 
 /**
  * R4 spike (flag `mr.mirror_spike`): mixed-reality fitting mirror. Preview the stage inline, then place it in
  * the room (immersive-ar with passthrough) or a virtual fitting room (immersive-vr: Vision Pro, VR headsets).
  * Devices without WebXR get the existing E34 AR mirror inline (or the 3D twin when that pilot is off).
  */
-export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces: MirrorPiece[]; wardrobe: WardrobeItem[]; twin: Twin3dState | null; arPilot: boolean; initial: string | null }) {
+export function MrMirror({ pieces, wardrobe, arPilot, initial }: { pieces: MirrorPiece[]; wardrobe: WardrobeItem[]; arPilot: boolean; initial: string | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const engine = useRef<MirrorEngine | null>(null);
@@ -36,13 +35,11 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
   const [colour, setColour] = useState<string | null>(() => piece?.assets.find((a) => a.variantId === initial)?.variantId ?? piece?.assets[0]?.variantId ?? null);
   const [info, setInfo] = useState<GarmentInfo | null>(null);
   const [size, setSize] = useState("M");
-  const [body, setBody] = useState<Body>("synthetic");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [xr, setXr] = useState<XrMode | null>(null);
   const [placed, setPlaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const twinReady = Boolean(twin?.ready);
   const asset = piece?.assets.find((a) => a.variantId === colour) ?? piece?.assets[0] ?? null;
   const sizes = info?.sizes.length ? info.sizes : [...new Set(piece?.assets.map((a) => a.size).filter(Boolean) ?? ["S", "M", "L"])];
 
@@ -100,30 +97,12 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
     if (!e || !asset || !piece) return;
     e.setChoice({ colours: piece.assets.map((a) => ({ id: a.variantId, name: a.colourName, hex: a.colourHex })), sizes, colour: asset.variantId, size });
     setNote(null);
-    if (body === "twin") {
-      setBusy("Dressing your 3D twin…");
-      try {
-        let fit = await api<FitView>("/twin3d/fit", { method: "POST", json: { variantId: asset.variantId, size } });
-        for (let n = 0; n < 60 && fit.status === "QUEUED"; n++) {
-          await new Promise((r) => setTimeout(r, 1000));
-          fit = await api<FitView>(`/twin3d/fit/${fit.id}`);
-        }
-        if (fit.status !== "READY" || !fit.glb) throw new Error(fit.error ?? "The fit could not be made");
-        await e.showTwin(fit.glb);
-        setNote(`${fit.fit ? `${fit.fit.fit} fit in ${fit.size}. ` : ""}${fit.disclaimer}`);
-      } catch (err) {
-        setNote((err as Error).message);
-      } finally {
-        setBusy(null);
-      }
-      return;
-    }
     setBusy("Bringing in the piece…");
     const ok = await e.showGarment(asset.glb, piece.category, size);
     setBusy(null);
     if (!ok) setNote("This piece's 3D model didn't load. Try another colour.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset?.variantId, piece?.productId, size, body, sizes.join(",")]);
+  }, [asset?.variantId, piece?.productId, size, sizes.join(",")]);
 
   useEffect(() => {
     if (ready) void dress();
@@ -144,7 +123,7 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
     <div className="space-y-4">
       <section aria-label="Mirror preview" className="theme-media relative overflow-hidden text-txt rounded-[32px] border border-white/10" style={{ background: "radial-gradient(70% 55% at 50% 30%, #8b5cf633, transparent 70%), radial-gradient(60% 40% at 50% 100%, #f0b42922, transparent 70%), #0d0b13" }}>
         {webgl ? (
-          <canvas ref={canvas} className="block h-[50dvh] max-h-[520px] w-full touch-none" aria-label={`Preview of the fitting mirror: ${piece?.title ?? "no piece"} on ${body === "twin" ? "your 3D twin" : "a synthetic body"}. Drag to turn.`} />
+          <canvas ref={canvas} className="block h-[50dvh] max-h-[520px] w-full touch-none" aria-label={`Preview of the fitting mirror: ${piece?.title ?? "no piece"} on a mannequin. Drag to turn.`} />
         ) : (
           <div className="grid h-[30dvh] place-items-center p-6 text-center text-sm text-mut">3D needs a newer browser on this device.</div>
         )}
@@ -155,7 +134,7 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
             {busy}
           </span>
         )}
-        <p className="absolute inset-x-3 bottom-3 mx-auto w-fit max-w-[calc(100%-24px)] rounded-full bg-black/60 px-3 py-1 text-center text-[11px] text-txt/90 backdrop-blur">{body === "twin" ? "Your 3D twin · only you see it" : "Synthetic body · approximate fit"}</p>
+        <p className="absolute inset-x-3 bottom-3 mx-auto w-fit max-w-[calc(100%-24px)] rounded-full bg-black/60 px-3 py-1 text-center text-[11px] text-txt/90 backdrop-blur">Mannequin · approximate fit</p>
         {ready && (
           <div className="absolute right-3 top-3 flex gap-1.5">
             <button onClick={() => engine.current?.rotate(-0.5)} aria-label="Turn left" className="hit glass grid size-10 place-items-center rounded-full">⟲</button>
@@ -166,28 +145,6 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
 
       {pieces.length > 0 && (
         <>
-          <fieldset>
-            <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-mut">Who wears it</legend>
-            <div className="glass flex rounded-full p-1">
-              {(["synthetic", "twin"] as const).map((b) => (
-                <button
-                  key={b}
-                  aria-pressed={body === b}
-                  disabled={b === "twin" && !twinReady}
-                  onClick={() => setBody(b)}
-                  className={`min-h-11 flex-1 rounded-full text-sm font-bold transition disabled:opacity-45 ${body === b ? "bg-[#e5395f] text-white" : "text-white/80"}`}
-                >
-                  <span className="inline-flex items-center gap-1.5"><Icon name={b === "twin" ? "person" : "cube"} className="size-4" />{b === "twin" ? "My 3D twin" : "Synthetic body"}</span>
-                </button>
-              ))}
-            </div>
-            {!twinReady && (
-              <p className="mt-1.5 text-xs text-mut">
-                No 3D twin yet. <Link href="/mirror/3d" className="font-semibold text-gold underline">Make one</Link> to see the fit on your own shape.
-              </p>
-            )}
-          </fieldset>
-
           <nav aria-label="Pieces with 3D" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
             {pieces.map((p) => (
               <button
@@ -235,11 +192,11 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
       ) : xrOk && pieces.length > 0 ? (
         <section className="space-y-2">
           {support.ar ? (
-            <button onClick={() => void enter("ar")} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold shadow-[0_12px_32px_rgba(139,92,246,.4)]">
+            <button onClick={() => void enter("ar")} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold shadow-[0_10px_24px_-12px_rgba(122,48,20,.55)]">
               <Icon name="headset" className="size-5" /> Place the mirror in my room
             </button>
           ) : (
-            <button onClick={() => void enter("vr")} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold">
+            <button onClick={() => void enter("vr")} className="grad-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold">
               <Icon name="headset" className="size-5" /> Open the virtual fitting room
             </button>
           )}
@@ -255,13 +212,13 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
         <section aria-label="Inline mirror" className="space-y-3">
           <div className="glass rounded-3xl p-4 text-sm">
             <p className="font-bold">This device can&apos;t do mixed reality</p>
-            <p className="mt-1 text-mut">{arPilot && wardrobe.length ? "Live camera mirror instead · on this phone only" : "Your 3D twin shows the same pieces"}</p>
+            <p className="mt-1 text-mut">{arPilot && wardrobe.length ? "Live camera mirror instead · on this phone only" : "Try the same pieces on your photo"}</p>
           </div>
           {arPilot && wardrobe.length ? (
             <ArMirror items={wardrobe} initial={piece?.assets[0]?.variantId ?? null} />
           ) : (
-            <Link href="/mirror/3d" className="grad-cta flex min-h-12 items-center justify-center gap-2 rounded-2xl font-semibold text-white">
-              <Icon name="cube" className="size-5" /> Open my 3D twin
+            <Link href="/mirror/3d" className="grad-cta flex min-h-12 items-center justify-center gap-2 rounded-full font-semibold text-white">
+              <Icon name="person" className="size-5" /> Try on my photo
             </Link>
           )}
         </section>
@@ -273,7 +230,7 @@ export function MrMirror({ pieces, wardrobe, twin, arPilot, initial }: { pieces:
           <li><Fact icon="shield">Nothing recorded</Fact></li>
         </ul>
         <LearnMore>
-          Passthrough is drawn by your headset or phone. This page never receives camera images, and nothing is recorded or uploaded. Your 3D twin loads through a private 5-minute link and only you see it. Works on Meta Quest and Android phones with ARCore (Chrome); Apple Vision Pro opens the virtual fitting room.
+          Passthrough is drawn by your headset or phone. This page never receives camera images, and nothing is recorded or uploaded. Works on Meta Quest and Android phones with ARCore (Chrome); Apple Vision Pro opens the virtual fitting room.
         </LearnMore>
       </div>
 

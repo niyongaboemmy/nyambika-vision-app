@@ -91,7 +91,7 @@ export default function Orders() {
         title="Orders"
         eyebrow={data ? `${data.length} total` : undefined}
         action={
-          <a href={`/api/pages/${page.id}/orders.csv`} className="st-press inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-3.5 text-sm font-bold text-cocoa">
+          <a href={`/api/pages/${page.id}/orders.csv`} className="st-press inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-bold text-cocoa">
             <Icon name="download" className="size-4" /> Export CSV
           </a>
         }

@@ -75,13 +75,15 @@ export default function PollOwner() {
         back="/circle"
         right={open ? <span className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"><span className={`size-2 rounded-full ${mode === "live" ? "animate-pulse bg-mint" : "bg-gold"}`} />{mode === "live" ? "Live" : mode === "polling" ? "Refreshing" : "…"}</span> : null}
       />
-      <header className="px-5 text-center">
-        <h1 className="font-display text-[30px] font-black leading-tight">Ask your circle</h1>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-10">
+      <div className="min-w-0">
+      <header className="px-5 text-center lg:px-0 lg:text-left">
+        <h1 className="font-display text-[30px] font-black leading-tight lg:text-[40px]">Ask your circle</h1>
         <p className="mt-1 text-[17px] text-txt/90">“{poll.question}”</p>
         <p className="mt-1 text-xs text-mut">{poll.total} vote{poll.total === 1 ? "" : "s"} · {open ? timeLeft(poll.expiresAt) : poll.state === "REVOKED" ? "taken down" : "closed"}</p>
       </header>
 
-      <section className={`mt-5 grid gap-3 px-4 ${poll.options.length === 4 ? "grid-cols-4" : poll.options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} aria-label="Results" aria-live="polite">
+      <section className={`mt-5 grid gap-3 px-4 lg:gap-5 lg:px-0 ${poll.options.length === 4 ? "grid-cols-4" : poll.options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} aria-label="Results" aria-live="polite">
         {poll.options.map((o) => {
           const leading = poll.total > 0 && o.votes === lead;
           return (
@@ -99,9 +101,11 @@ export default function PollOwner() {
           );
         })}
       </section>
+      </div>
+      <div className="min-w-0 lg:pt-2">
 
       {winner?.look && (
-        <section className="mx-4 mt-5 animate-rise rounded-3xl bg-gradient-to-br from-gold/15 to-terra/10 p-4">
+        <section className="mx-4 mt-5 animate-rise lg:mx-0 lg:mt-0 rounded-3xl bg-gradient-to-br from-gold/15 to-terra/10 p-4">
           <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold">Your circle picked</p>
           <div className="mt-1 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -115,15 +119,15 @@ export default function PollOwner() {
       )}
 
       {poll.comments.length > 0 ? (
-        <section className="mt-6 space-y-2.5 px-4" aria-label="Comments">
+        <section className="mt-6 space-y-2.5 px-4 lg:px-0" aria-label="Comments">
           {poll.comments.map((c) => <Bubble key={c.id} c={c} />)}
         </section>
       ) : (
-        open && <p className="mt-8 px-8 text-center text-sm text-mut">No votes yet · share the link</p>
+        open && poll.total === 0 && <p className="mt-8 px-8 text-center text-sm text-mut">No votes yet · share the link</p>
       )}
 
       {open ? (
-        <div className="mt-8 space-y-2 px-4">
+        <div className="mt-8 space-y-2 px-4 lg:mt-6 lg:px-0">
           <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-2xl bg-[#25D366] font-bold text-[#062b14]">Share on WhatsApp</a>
           <div className="flex gap-2">
             <Button variant="glass" className="flex-1" onClick={async () => { await navigator.clipboard?.writeText(poll.shareUrl).catch(() => {}); setCopied(true); }}>{copied ? "Copied ✓" : "Copy link"}</Button>
@@ -138,6 +142,8 @@ export default function PollOwner() {
       ) : (
         <p className="mt-8 px-6 text-center text-sm text-mut">The shared copies are deleted · only you see results</p>
       )}
+      </div>
+      </div>
 
       <Sheet open={confirm} onClose={() => setConfirm(false)}>
         <h2 className="font-display text-xl font-black">Take this poll down?</h2>

@@ -72,6 +72,8 @@ await page.evaluate(() => localStorage.setItem("nya_locale", "en"));
 await signIn(page, `07885${String(Date.now()).slice(-5)}`);
 await page.goto(`${BASE}/mirror`);
 await page.getByRole("switch").check({ force: true });
+await page.getByRole("radio", { name: "Woman" }).click(); // gender
+await page.getByRole("button", { name: /Use my photo/ }).click();
 await page.getByText(/synthetic demo persona/i).click();
 await page.getByRole("button", { name: "Persona 3" }).click();
 await page.getByText(/your twin is ready/i).waitFor({ timeout: 20000 });

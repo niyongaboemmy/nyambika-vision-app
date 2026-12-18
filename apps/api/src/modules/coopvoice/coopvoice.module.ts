@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Headers, Injectable, Logger, Module, NotFoundException, OnModuleDestroy, OnModuleInit, Param, Patch, Post, Query, Res } from "@nestjs/common";
-import { ProductInput } from "@nyambika/contracts";
+import { audienceFor, ProductInput } from "@nyambika/contracts";
 import type { CoopMember } from "@prisma/client";
 import type { Response } from "express";
 import { z } from "zod";
@@ -445,6 +445,7 @@ export class CoopVoiceController {
     const p = await this.prisma.product.create({
       data: {
         ...input,
+        audience: input.audience ?? audienceFor(input.category, input.title),
         pageId,
         status: "DRAFT",
         // Submitted as the maker (they consented); the admin who typed it is in the audit log.

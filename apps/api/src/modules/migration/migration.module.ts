@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Logger, Module, NotFoundException, Param, Post, Query } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
+import { audienceFor } from "@nyambika/contracts";
 import { z } from "zod";
 import { Access, AuthUser, CurrentUser, Public } from "../../common/auth";
 import { MessagingService } from "../../common/messaging.service";
@@ -135,6 +136,7 @@ export class MigrationController {
       const product = await this.prisma.product.create({
         data: {
           ...rest,
+          audience: audienceFor(rest.category, rest.title),
           pageId: page.id,
           status: "DRAFT",
           submittedById: owner.id,

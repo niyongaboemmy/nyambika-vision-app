@@ -66,14 +66,9 @@ export async function signIn(page, phone) {
   await page.waitForURL((u) => !u.pathname.startsWith("/signin"));
 }
 
-/**
- * Maker Space (showroom-first redesign): open a piece's product sheet through the hero's "N pieces" sheet.
- * `name` (string or RegExp) picks a piece by its accessible name; without it, the first piece (products[0]).
- */
+/** On a maker's shop page: open a piece's own page. `name` picks one by its accessible name; otherwise the first. */
 export async function openMakerPiece(page, name) {
-  await page.getByRole("button", { name: /\d+ pieces.*see all/i }).click();
-  const list = page.getByRole("list", { name: "Collection" });
-  await list.waitFor();
-  await (name ? list.getByRole("button", { name }).first() : list.getByRole("button").first()).click();
-  await page.getByRole("dialog").waitFor();
+  const list = page.getByRole("region", { name: "Collection" });
+  await (name ? list.getByRole("link", { name }).first() : list.locator("a[href*='/pieces/']").first()).click();
+  await page.waitForURL(/\/pieces\//);
 }

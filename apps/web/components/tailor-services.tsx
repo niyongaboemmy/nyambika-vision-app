@@ -30,7 +30,7 @@ export function TailorServices({ maker }: { maker: { id: string; name: string; m
             {s.requiredMeasurements.length > 0 && (
               <p className="mt-1 text-xs text-mut">Needs: {s.requiredMeasurements.map((m) => MEASUREMENT_LABEL[m]?.label.toLowerCase() ?? m).join(", ")}</p>
             )}
-            <button onClick={() => setAsk(s)} className="grad-cta mt-3 min-h-11 rounded-2xl text-sm font-bold">Request this</button>
+            <button onClick={() => setAsk(s)} className="grad-cta mt-3 min-h-11 rounded-full text-sm font-bold">Request this</button>
           </article>
         ))}
       </div>

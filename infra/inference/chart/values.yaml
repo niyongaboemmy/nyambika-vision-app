@@ -65,12 +65,11 @@ kserve:
   models:
     vton:
       enabled: true
-      # The image runs Nyambika's own model server code (apps/ai providers behind a v2 HTTP front).
-      # No permissively licensed photo-VTON weights with commercially usable training data were found
-      # (ADR-0007); until one passes the NLB, this serves the in-house compositor, which needs no GPU.
-      image: ghcr.io/nyambika/vton-server:0.1.0
-      weights: ""                  # e.g. s3://nyambika-models/vton/<model>@<sha> once licensed + NLB-passed
-      gpus: 0
+      # FASHN VTON v1.5 (Apache-2.0), served by apps/vton-server with its weights baked in. Its upstream human
+      # parser is non-commercial and is not in the image (ADR-0007). Not yet run on a GPU.
+      image: ghcr.io/nyambika/vton-server:1.5.0
+      weights: ""
+      gpus: 1                      # 1 x L4 / A10G (24 GB)
       replicas: 1
       maxReplicas: 4
     video-vton:
