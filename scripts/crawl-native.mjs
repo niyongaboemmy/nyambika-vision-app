@@ -62,7 +62,7 @@ await context.addInitScript(() => {
 
 try {
   // ── 1. Never ask on load ────────────────────────────────────────────────
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/muse`);
   await page.waitForLoadState("networkidle");
   await page.goto(`${BASE}/m/umurage-wear`);
   await page.waitForLoadState("networkidle");
@@ -179,7 +179,7 @@ try {
   await shot("trust-notifications-test");
 
   // ── 7. Sign out revokes this device ──────────────────────────────────────
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/muse`);
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForTimeout(800);

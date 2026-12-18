@@ -131,7 +131,7 @@ await shot("muse-understood-reply");
 assert(await page.getByText(/under 50,000 francs/i).isVisible(), "short spoken-reply caption matches the edited transcript");
 
 // Keyboard parity: hold Space on the focused mic.
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await mic.waitFor();
 await mic.focus();
 await page.keyboard.down("Space");

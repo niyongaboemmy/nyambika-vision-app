@@ -8,6 +8,7 @@ test("shopper core loop", async ({ page, context }) => {
 
   await page.goto("/mirror");
   await page.getByRole("switch").check({ force: true });
+  await page.getByRole("radio", { name: "Everything" }).click(); // which garments they wear
   await page.getByText(/synthetic demo persona/i).click();
   await page.getByRole("button", { name: "Persona 2" }).click();
   await expect(page.getByText(/your twin is ready/i)).toBeVisible({ timeout: 20_000 });
@@ -44,7 +45,11 @@ test("shopper core loop", async ({ page, context }) => {
 test("a short hold does not buy", async ({ page }) => {
   await signIn(page, `07886${String(Date.now()).slice(-5)}`);
   await page.goto("/m/kanombe-kitenge-corner");
-  await page.getByRole("option", { selected: true }).click();
+  // Shop → pieces sheet → the garment's own page → try on.
+  await page.getByRole("button", { name: /pieces?/i }).first().click();
+  await page.getByRole("dialog").last().getByRole("button", { name: /RWF/ }).first().click();
+  await page.getByRole("link", { name: /full details/i }).click();
+  await page.waitForURL(/\/pieces\//);
   await page.getByRole("button", { name: /try on me/i }).click();
   await expect(page.locator('img[alt*="AI preview"]')).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: /buy/i }).click();

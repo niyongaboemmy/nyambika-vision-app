@@ -146,7 +146,7 @@ export default function Slots() {
           })}
         </ul>
         {todays.length > SLOT_PREVIEW && (
-          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="st-press inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-2xl text-sm font-semibold text-stone-600 hover:text-stone-900">
+          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="st-press inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full text-sm font-semibold text-stone-600 hover:text-stone-900">
             {showAll ? "Show less" : `Show all ${todays.length}`}
             <Icon name="chevron" className={`size-3.5 transition-transform ${showAll ? "-rotate-90" : "rotate-90"}`} />
           </button>

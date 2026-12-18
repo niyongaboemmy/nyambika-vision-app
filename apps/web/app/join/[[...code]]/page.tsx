@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LogoMark } from "@/components/logo";
 import { Button, ErrorNote, Fact, Screen, Spinner, TopBar } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -48,12 +49,12 @@ export default function Join() {
 
   return (
     <Screen>
-      <TopBar back="/" />
-      <main className="flex min-h-[80dvh] flex-col justify-center gap-7 px-6">
+      <div className="lg:hidden"><TopBar back="/" /></div>
+      <main className="flex min-h-[80dvh] flex-col justify-center gap-7 px-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-0">
         <div className="animate-rise">
-          <span aria-hidden className="orb mb-6 block size-16 rounded-full shadow-[0_0_40px_rgba(242,184,75,.45)] motion-safe:animate-orb" />
+          <LogoMark className="mb-6 size-16 lg:mb-10 lg:size-32" />
           <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold">Nyambika pilot · Kigali</p>
-          <h1 className="mt-2 font-display text-4xl font-black leading-tight text-grad">{done ? t("pilot.joined") : t("pilot.join")}</h1>
+          <h1 className="mt-2 font-display text-4xl font-black leading-tight text-grad lg:text-[56px] lg:leading-[1.05] lg:tracking-[-0.02em]">{done ? t("pilot.joined") : t("pilot.join")}</h1>
           {done ? (
             <p className="mt-2 text-mut">{done.kind === "PAGE" ? `${done.cohort} · pilot shoppers see your pieces` : `Welcome to ${done.cohort}`}</p>
           ) : (
@@ -70,7 +71,7 @@ export default function Join() {
           <div className="flex items-center gap-3 text-mut"><Spinner /> Checking your invite…</div>
         ) : (
           <form
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-3 lg:rounded-[32px] lg:bg-surface-2 lg:p-8 lg:shadow-e2"
             onSubmit={(e) => {
               e.preventDefault();
               if (!me) return router.push(`/signin?next=${encodeURIComponent(`/join/${code.trim().toUpperCase()}`)}&invite=${encodeURIComponent(code.trim())}`);
@@ -85,7 +86,7 @@ export default function Join() {
                 autoCapitalize="characters"
                 autoComplete="off"
                 placeholder="NYA-1A2B3C"
-                className="glass h-14 rounded-2xl px-4 text-center font-mono text-xl tracking-[.2em] text-white outline-none placeholder:text-white/30"
+                className="field h-14 text-center font-mono text-xl tracking-[.2em]"
               />
             </label>
             <ErrorNote error={error} />

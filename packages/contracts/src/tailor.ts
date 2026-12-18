@@ -55,6 +55,8 @@ export const CustomOrderRequest = z
     spec: MorphSpec.optional(),
     /** Generation id of the preview; only copied to the tailor when `sharePreview` is true. */
     renderId: z.string().optional(),
+    /** A garment the shopper brought (snapped, from a fabric): its look is the preview, when shared. */
+    ownPieceId: z.string().optional(),
     sharePreview: z.boolean().default(false),
     shareMeasurements: z.boolean().default(false),
     shareDays: z.number().int().min(1).max(MAX_SHARE_DAYS).default(DEFAULT_SHARE_DAYS),

@@ -5,10 +5,10 @@ import uuid
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel, Field
 
-from . import avatar_api, c2pa, config, garment, garment3d, guard, insights, intent, listing, morph, motion, stt, twin
+from . import avatar_api, c2pa, config, garment, garment3d, guard, insights, intent, listing, matte, morph, motion, stt, twin
 from .embed import embed_image
 from .imaging import decode_b64, encode_png_b64
 from .providers import get_provider, registry
@@ -80,18 +80,81 @@ def twin_check(body: ImageIn):
     return twin.check(_image(body.image_b64))
 
 
+@app.post("/v1/person/cutout")
+def person_cutout(body: ImageIn):
+    """The person's outline, or null when this server has no cut-out model."""
+    return {"mask_b64": encode_png_b64(matte.person(_image(body.image_b64))) if matte.available() else None}
+
+
+class FabricIn(BaseModel):
+    fabric_b64: str
+    shape_b64: str
+    motif: float = Field(0.85, ge=0.2, le=2.0)
+
+
+def _pieces_out(pieces: list[dict]) -> list[dict]:
+    """Cut-outs with what the app needs to label and embed them (64 numbers, as for catalogue garments)."""
+    out = []
+    for p in pieces:
+        embedding, _ = embed_image(p["image"])
+        out.append({"category": p["category"], "colour": p["colour"], "share": p["share"], "embedding": embedding,
+                    "cutout_b64": encode_png_b64(p["image"])})
+    return out
+
+
+@app.post("/v1/garment/extract")
+def garment_extract(body: ImageIn):
+    """Snap anything: the clothes the main person in a photo wears (or the garment alone in a product photo), as
+    try-on cut-outs. The person is never returned or kept."""
+    from . import snap
+
+    r = snap.extract(_image(body.image_b64))
+    return {"person": r["person"], "pieces": _pieces_out(r["pieces"])}
+
+
+@app.post("/v1/garment/pieces")
+def garment_pieces(body: ImageIn):
+    """Closet in a minute: each garment laid out in one photo, cut out on its own."""
+    from . import snap
+
+    return {"pieces": _pieces_out(snap.pieces(_image(body.image_b64)))}
+
+
+@app.post("/v1/fabric/drape")
+def fabric_drape(body: FabricIn):
+    """Fabric to outfit: a photographed fabric on a plain garment shape, keeping its folds."""
+    from . import snap
+
+    try:
+        return {"image_b64": encode_png_b64(snap.drape(_image(body.fabric_b64), _image(body.shape_b64), body.motif))}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/v1/person/landmarks")
+def person_landmarks(body: ImageIn):
+    """Neck, chest, waist and hips of the person in a picture, as fractions of it; null when no one is found."""
+    from .landmarks import fractions, landmarks
+    from .twin import subject
+
+    img = _image(body.image_b64)
+    mask, box = subject(img)
+    return {"body": fractions(landmarks(mask, box), mask.shape) if box is not None else None}
+
+
 def _label(img: Image.Image) -> tuple[Image.Image, tuple[int, int, int, int]]:
     """Visible AI label (AI-TR-02) on the image file, bottom-right and inset so the app's maker card covers it
     completely (the app shows its own AI chip); shared or downloaded files keep it. Clear of the head."""
     img = img.convert("RGBA")
     scale = img.height / 512
-    w, h = int(78 * scale), int(18 * scale)
-    x0, y0 = img.width - w - int(24 * scale), img.height - h - int(24 * scale)
+    size = max(10, int(9 * scale))
+    font = ImageFont.load_default(size)
+    w, h = int(font.getlength("AI  preview") + 12 * scale), int(16 * scale)
+    x0, y0 = img.width - w - int(12 * scale), img.height - h - int(12 * scale)
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(overlay)
-    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=int(6 * scale), fill=(0, 0, 0, 140))
-    d.text((x0 + int(7 * scale), y0 + int(3 * scale)), "AI preview", fill=(255, 255, 255, 230),
-           font_size=max(10, int(11 * scale)))
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=h // 2, fill=(0, 0, 0, 140))
+    d.text((x0 + w / 2, y0 + h / 2), "AI  preview", fill=(255, 255, 255, 235), font=font, anchor="mm")
     return Image.alpha_composite(img, overlay).convert("RGB"), (x0, y0, x0 + w, y0 + h)
 
 
@@ -108,7 +171,7 @@ def tryon(body: TryOnIn):
     labelled, label_box = _label(result.image)
     verdict = guard.evaluate(result.twin_resized, labelled, garment_img, result.garment_alpha,
                              result.subject_box, exclude_box=label_box, category=body.garment_category,
-                             edit_mask=getattr(result, "edit_mask", None))
+                             edit_mask=getattr(result, "edit_mask", None), person=getattr(result, "person", None))
     latency = int((time.perf_counter() - started) * 1000)
     if not verdict["passed"]:
         return {"status": "WITHHELD", "image_b64": None, "guard": verdict, "c2pa": None,

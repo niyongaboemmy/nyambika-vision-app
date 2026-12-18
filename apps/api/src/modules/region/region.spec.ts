@@ -12,6 +12,7 @@ import {
   pickZone,
   rankByRegion,
   shareBp,
+  readPhone,
   signInPhone,
   toMajorString,
   validatePassport,
@@ -144,12 +145,33 @@ describe("sign-in phone per country (hardening pass 1)", () => {
     expect(r.ok && r.e164).toBe(e164);
   });
 
-  it("keeps the lenient Rwandan reading of existing accounts", () => {
-    const r = signInPhone("07841234561", "RW"); // historic 10-digit test numbers still map to +250…
-    expect(r.ok && r.e164).toBe("+2507841234561");
+  it.each(["788123456", "0788123456", "250788123456", "+250 788 123 456", "00250788123456"])("reads %s as one Rwandan number", (input) => {
+    expect(signInPhone(input, "RW")).toEqual({ ok: true, e164: "+250788123456", country: "RW" });
+  });
+
+  it.each(["07841234561", "0711234567", "078812345", "0252123456", "abc", "+2507881234567", "+12"])("sends no code to %s", (input) => {
+    expect(signInPhone(input, "RW").ok).toBe(false);
+  });
+
+  it("still takes a number from elsewhere, in full", () => {
+    expect(signInPhone("+33 6 12 34 56 78", "RW")).toMatchObject({ ok: true, e164: "+33612345678" });
+  });
+
+  it("reads a number while it is typed", () => {
+    expect(readPhone("07", "RW")).toMatchObject({ text: "07", problem: "short", missing: 8 });
+    expect(readPhone("0788123456", "RW")).toMatchObject({ text: "0788 123 456", problem: null, e164: "+250788123456" });
+    expect(readPhone("788123456", "RW")).toMatchObject({ text: "788 123 456", problem: null });
+    expect(readPhone("071", "RW").problem).toBe("prefix");
+    expect(readPhone("5", "RW").problem).toBe("prefix");
+    expect(readPhone("07881234567", "RW").problem).toBe("long");
+    expect(readPhone("", "RW").problem).toBe("empty");
+    expect(readPhone("+254712345678", "RW")).toMatchObject({ country: "KE", text: "712 345 678", problem: null, e164: "+254712345678" });
+    expect(readPhone("+33612345678", "RW")).toMatchObject({ country: "RW", problem: null, e164: "+33612345678" });
+    expect(readPhone("011", "KE").problem).toBe("short");
   });
 
   it.each([
+    ["RW", "0712345678"],
     ["KE", "0812345678"],
     ["UG", "077212345"],
     ["TZ", "0854123456"],

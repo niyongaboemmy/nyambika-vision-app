@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type DetailedHTMLProps, type HTMLAttributes } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DetailedHTMLProps, type HTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TryIn3d } from "@/components/twin3d-card";
 import { useSession } from "@/lib/session";
@@ -106,7 +106,7 @@ export function GarmentViewer({ assets, title, initialVariantId, variantId, clas
       <div
         className={`xr-stage relative isolate overflow-hidden rounded-[28px] ${tall ? "h-[min(62dvh,560px)]" : "h-[340px]"}`}
         // Backdrop follows the theme (lit studio by day, night stage in dark mode); --backdrop-3d is a token.
-        style={{ background: "radial-gradient(70% 55% at 50% 38%, rgba(139,92,246,.22), transparent 70%), radial-gradient(60% 45% at 50% 100%, rgba(224,112,63,.2), transparent 72%), var(--backdrop-3d)" }}
+        style={{ background: "var(--backdrop-3d)" }}
       >
         {/* Floor: soft spotlight disc under the garment for depth */}
         <div aria-hidden className="pointer-events-none absolute inset-x-[12%] bottom-[7%] h-[16%] rounded-[50%] bg-[radial-gradient(closest-side,rgba(255,255,255,.14),transparent)]" />
@@ -147,11 +147,11 @@ export function GarmentViewer({ assets, title, initialVariantId, variantId, clas
             style={{ width: "100%", height: "100%", background: "transparent", "--poster-color": "transparent", "--progress-bar-color": "transparent" } as CSSProperties}
           >
             <div slot="progress-bar" aria-hidden className={`absolute inset-x-10 top-3 h-1 overflow-hidden rounded-full bg-white/10 transition-opacity ${loaded ? "opacity-0" : ""}`}>
-              <div className="h-full rounded-full bg-gradient-to-r from-terra via-gold to-violet transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-terra to-gold transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
             <button
               slot="ar-button"
-              className="grad-cta absolute bottom-4 left-1/2 inline-flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-bold text-white shadow-[0_12px_32px_rgba(139,92,246,.45)] transition active:scale-[.97]"
+              className="grad-cta absolute bottom-4 left-1/2 inline-flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(122,48,20,.55)] transition active:scale-[.97]"
             >
               <ArIcon /> {t("xr.ar")}
             </button>
@@ -162,16 +162,16 @@ export function GarmentViewer({ assets, title, initialVariantId, variantId, clas
           </div>
         )}
 
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold backdrop-blur"><Icon name="sparkle" className="mr-1 inline size-3 align-[-2px]" />{t("xr.aiLabel")}</span>
-        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold backdrop-blur" title="Real-world size used in AR">
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-[#fff] backdrop-blur"><Icon name="sparkle" className="mr-1 inline size-3 align-[-2px]" />{t("xr.aiLabel")}</span>
+        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-[#fff] backdrop-blur" title="Real-world size used in AR">
           <Icon name="ruler" className="mr-1 inline size-3 align-[-2px]" />{fmtM(a.dimensions.height)} · size {a.size}
         </span>
 
         {!fallback && (
           <div className="absolute bottom-[76px] right-3 flex flex-col gap-2">
-            <StageButton label="Turn left" onClick={() => turn(-45)}>⟲</StageButton>
-            <StageButton label="Turn right" onClick={() => turn(45)}>⟳</StageButton>
-            <StageButton label="Reset view" onClick={reset}>⌖</StageButton>
+            <StageButton label="Turn left" onClick={() => turn(-45)}><Icon name="refresh" className="size-[18px] -scale-x-100" /></StageButton>
+            <StageButton label="Turn right" onClick={() => turn(45)}><Icon name="refresh" className="size-[18px]" /></StageButton>
+            <StageButton label="Reset view" onClick={reset}><Icon name="rotate" className="size-[18px]" /></StageButton>
           </div>
         )}
       </div>
@@ -192,13 +192,13 @@ export function GarmentViewer({ assets, title, initialVariantId, variantId, clas
         </div>
       )}
       <p className="mt-2 text-center text-xs text-mut">
-        {fallback ? "Preview image" : "Drag to turn · pinch to zoom · arrow keys when focused"} · AR shows true size where your phone supports it
+        {fallback ? "Preview image" : "Drag to turn, pinch to zoom"}
       </p>
     </div>
   );
 }
 
-function StageButton({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
+function StageButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button aria-label={label} title={label} onClick={onClick} className="glass grid size-10 place-items-center rounded-full text-lg transition active:scale-90">
       {children}

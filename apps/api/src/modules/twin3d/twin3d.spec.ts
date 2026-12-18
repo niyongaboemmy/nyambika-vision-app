@@ -134,6 +134,7 @@ function harness(opts: { consent?: boolean; jobs?: { status: string; progress: n
     avatarFit3d: fits,
     consentRecord: { findFirst: vi.fn(async () => ({ id: "c1" })) },
     featureFlag: { findUnique: vi.fn(async () => null) },
+    user: { findUnique: vi.fn(async () => ({ wears: null })) },
     variant: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
         id: where.id,
@@ -170,7 +171,7 @@ function harness(opts: { consent?: boolean; jobs?: { status: string; progress: n
   const generations = { handle: vi.fn(), enqueue: vi.fn(async () => undefined) };
   const twins = { current: vi.fn(async () => ({ size: "M" })) };
   const measurements = { profile: vi.fn(async () => ({ heightCm: 170 })) };
-  const svc = new Twin3dService(prisma as never, storage as never, ai as never, consent as never, metering as never, generations as never, twins as never, measurements as never);
+  const svc = new Twin3dService(prisma as never, storage as never, ai as never, consent as never, metering as never, generations as never, twins as never, measurements as never, {} as never);
   return { svc, prisma, storage, ai, consent, metering, generations, usage, avatars, fits };
 }
 

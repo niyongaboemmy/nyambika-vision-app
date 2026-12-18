@@ -1,5 +1,7 @@
 "use client";
 
+import { type Audience, audienceFor } from "@nyambika/contracts/audience";
+import { AudiencePills } from "@/components/studio-product";
 import { isExpectedText, LimitState } from "@/components/limit-state";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -62,6 +64,8 @@ const CATS: { key: string; label: Record<L, string>; tone: string; path: ReactNo
   { key: "top", label: { rw: "Agapira", en: "Top", fr: "Haut" }, tone: "#B3261E", path: <path d="M22 12l10 3 10-3 12 10-6 6-4-3v20H20V25l-4 3-6-6z" /> },
   { key: "kids", label: { rw: "Iby'abana", en: "Kids", fr: "Enfants" }, tone: "#1F7A4D", path: <><circle cx="32" cy="14" r="7" /><path d="M26 24h12l2 6-3 2 5 22H22l5-22-3-2z" /></> },
 ];
+
+const FOR: Record<L, string[]> = { rw: ["Igenewe", "Abagore", "Abagabo", "Bose"], en: ["For", "Women", "Men", "Unisex"], fr: ["Pour", "Femme", "Homme", "Mixte"] };
 
 const COLOURS: { name: Record<L, string>; en: string; hex: string }[] = [
   { name: { rw: "Ubururu", en: "Blue", fr: "Bleu" }, en: "Indigo", hex: "#2B4EA2" },
@@ -251,6 +255,7 @@ function AddFlow({ pageId, makerId, assist, l, say, onDone }: { pageId: string; 
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [cat, setCat] = useState<(typeof CATS)[number] | null>(null);
+  const [audience, setAudience] = useState<Audience | null>(null);
   const [colour, setColour] = useState<(typeof COLOURS)[number] | null>(null);
   const [price, setPrice] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "bad">("idle");
@@ -272,7 +277,7 @@ function AddFlow({ pageId, makerId, assist, l, say, onDone }: { pageId: string; 
     setErr(null);
     try {
       const title = `${colour.en} ${cat.label.en.toLowerCase()}`;
-      const body = { title, category: cat.key, priceRwf: Number(price), madeToOrder: true, leadTimeDays: 3, makerIds: [makerId], payoutTarget: "PAGE", variants: [{ colourName: colour.en, colourHex: colour.hex, sizes: ["S", "M", "L", "XL"], stock: 0 }] };
+      const body = { title, category: cat.key, audience: audience ?? audienceFor(cat.key), priceRwf: Number(price), madeToOrder: true, leadTimeDays: 3, makerIds: [makerId], payoutTarget: "PAGE", variants: [{ colourName: colour.en, colourHex: colour.hex, sizes: ["S", "M", "L", "XL"], stock: 0 }] };
       const p = assist
         ? await api<{ id: string; variants: { id: string }[] }>(`/pages/${pageId}/assist/${assist}/products`, { method: "POST", json: body })
         : await api<{ id: string; variants: { id: string }[] }>(`/pages/${pageId}/products`, { method: "POST", json: body });
@@ -352,6 +357,7 @@ function AddFlow({ pageId, makerId, assist, l, say, onDone }: { pageId: string; 
               <p className="font-display text-2xl font-black text-cocoa">{rwf(Number(price))}</p>
             </div>
           </div>
+          <AudiencePills value={audience ?? audienceFor(cat.key)} onChange={setAudience} title={FOR[l][0]} labels={FOR[l].slice(1)} />
           {err && (isExpectedText(err) ? <LimitState error={err} tone="light" /> : <p className="rounded-2xl bg-red-50 p-3 font-bold text-red-800">{err}</p>)}
           <button type="button" onClick={send} disabled={state === "sending"} className="st-press st-cta flex min-h-20 w-full items-center justify-center gap-3 rounded-[28px] font-display text-2xl font-black text-white disabled:opacity-60">
             <Icon name="send" className="size-7" /> {state === "sending" ? S.sending[l] : S.send[l]}

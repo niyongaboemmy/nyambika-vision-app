@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { LogoMark } from "@/components/logo";
 import { ThemeToggle } from "@/components/kit";
 import { Badge, Icon, isNavActive, Monogram, SButton, StudioSheet, studioNav, type IconName, Skeleton } from "@/components/studio";
 import { useSession } from "@/lib/session";
@@ -32,7 +33,7 @@ export const pageStatusLabel = (s: string) => STATUS_LABEL[s] ?? s.replace(/_/g,
 export function Brand({ label }: { label: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="orb size-8 shrink-0 rounded-full shadow-[0_6px_18px_-4px_rgba(224,112,63,.6)]" />
+      <LogoMark />
       <span className="truncate font-display text-lg font-black tracking-tight text-cocoa">{label}</span>
     </span>
   );
@@ -80,7 +81,7 @@ export function ShareSheet({ open, onClose, page }: { open: boolean; onClose: ()
               <Icon name="share" className="size-4" /> Share
             </SButton>
           ) : (
-            <a href={`https://wa.me/?text=${encodeURIComponent(`${page.name} on Nyambika: ${url}`)}`} target="_blank" rel="noreferrer" className="st-press st-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-bold text-white">
+            <a href={`https://wa.me/?text=${encodeURIComponent(`${page.name} on Nyambika: ${url}`)}`} target="_blank" rel="noreferrer" className="st-press st-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold text-white">
               <Icon name="share" className="size-4" /> WhatsApp
             </a>
           )}
@@ -243,7 +244,7 @@ export function StudioShell({ page, pages, member, badges = {}, children }: { pa
             <a
               href={`/m/${page.handle}`}
               aria-label="View Maker Space"
-              className="st-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-bold text-cocoa"
+              className="st-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-3 text-sm font-bold text-cocoa"
             >
               <Icon name="store" className="size-5" />
               <span className="hidden sm:inline">View Maker Space</span>
@@ -317,7 +318,7 @@ export function StudioShell({ page, pages, member, badges = {}, children }: { pa
               await signOut();
               router.replace("/");
             }}
-            className="st-press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-red-800 hover:bg-red-50"
+            className="st-press flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-red-800 hover:bg-red-50"
           >
             <Icon name="logout" className="size-4" /> Sign out
           </button>

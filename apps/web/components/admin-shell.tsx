@@ -66,7 +66,7 @@ export function AdminShell<T extends string>({ tabs, tab, onTab, counts = {}, ch
             <Brand label="Host admin" />
             <span className="flex items-center gap-2">
               <ThemeToggle compact />
-              <a href="/" aria-label="Shopper view" className="st-press grid size-11 place-items-center rounded-2xl bg-white text-cocoa">
+              <a href="/" aria-label="Shopper view" className="st-press grid size-11 place-items-center rounded-full bg-white text-cocoa">
                 <Icon name="eye" className="size-5" />
               </a>
             </span>

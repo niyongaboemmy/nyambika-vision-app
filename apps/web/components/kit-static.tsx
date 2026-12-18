@@ -6,6 +6,11 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
 
+/* ── responsive screen frame (shared by <Screen> and the skeletons, so loading and loaded line up) ──────────── */
+
+export const SCREEN_BASE = "relative mx-auto min-h-dvh w-full max-w-[480px] overflow-clip md:max-w-[760px] lg:min-h-[calc(100dvh-64px)] lg:overflow-visible lg:px-8";
+export const SCREEN_WIDTH = { narrow: "lg:max-w-[680px]", page: "lg:max-w-[1280px]" } as const;
+
 /* ── skeletons ───────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** Shimmer block (theme-aware). Marked so crawls can wait for content. */
@@ -16,13 +21,13 @@ export function Skel({ className = "" }: { className?: string }) {
 /** Shopper screen skeleton: top bar + content shaped like the final layout. */
 export function ShopperSkeleton({ variant = "list", title = true }: { variant?: "list" | "grid" | "hero" | "media" | "detail"; title?: boolean }) {
   return (
-    <div role="status" aria-label="Loading" className="relative mx-auto min-h-dvh w-full max-w-[480px] overflow-hidden aurora">
-      <div className="flex items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top),14px)]">
+    <div role="status" aria-label="Loading" className={`${SCREEN_BASE} ${SCREEN_WIDTH.page} aurora sm:[background:none]!`}>
+      <div className="flex items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top),14px)] lg:justify-start lg:gap-3 lg:px-0 lg:pb-5 lg:pt-8">
         <Skel className="size-10 rounded-full" />
-        {title && <Skel className="h-4 w-28 rounded-full" />}
-        <Skel className="size-10 rounded-full" />
+        {title && <Skel className="h-4 w-28 rounded-full lg:h-8 lg:w-56" />}
+        <Skel className="size-10 rounded-full lg:hidden" />
       </div>
-      <div className="space-y-3 px-4 pt-3">
+      <div className={`px-4 pt-3 lg:px-0 ${variant === "list" ? "grid gap-3 md:grid-cols-2 lg:gap-5 xl:grid-cols-3" : variant === "detail" ? "space-y-3 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0" : "space-y-3"}`}>
         {variant === "media" && <Skel className="h-[72dvh] w-full rounded-[28px]" />}
         {variant === "hero" && (
           <>
@@ -32,8 +37,8 @@ export function ShopperSkeleton({ variant = "list", title = true }: { variant?: 
         )}
         {variant === "grid" && (
           <>
-            <Skel className="h-8 w-2/3 rounded-full" />
-            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 4 }, (_, i) => <Skel key={i} className="aspect-[3/4]" />)}</div>
+            <Skel className="h-8 w-2/3 rounded-full lg:hidden" />
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">{Array.from({ length: 8 }, (_, i) => <Skel key={i} className={`aspect-[3/4] ${i >= 4 ? "hidden lg:block" : ""}`} />)}</div>
           </>
         )}
         {variant === "list" && Array.from({ length: 4 }, (_, i) => <Skel key={i} className="h-20 rounded-3xl" />)}
@@ -55,7 +60,7 @@ export function ShopperSkeleton({ variant = "list", title = true }: { variant?: 
 export function LearnMore({ summary = "Learn more", children, className = "" }: { summary?: string; children: ReactNode; className?: string }) {
   return (
     <details className={`group rounded-2xl ${className}`}>
-      <summary className="hit press inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-bold text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+      <summary className="hit press inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full text-[13px] font-bold text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
         <Icon name="info" className="size-4" />
         {summary}
         <Icon name="chevron" className="size-3.5 transition-transform group-open:rotate-90" />

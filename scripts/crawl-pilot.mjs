@@ -169,7 +169,7 @@ await host.waitForTimeout(800);
 const outsider = await (await browser.newContext({ ...context._options })).newPage();
 watch(outsider, "outsider");
 await signIn(outsider, `07886${String(Date.now()).slice(-5)}`);
-await outsider.goto(BASE);
+await outsider.goto(`${BASE}/muse`);
 await outsider.locator("footer button[title]").click();
 await outsider.getByRole("textbox").fill("Office shirt");
 await outsider.keyboard.press("Enter");

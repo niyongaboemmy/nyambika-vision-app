@@ -126,7 +126,7 @@ export function setStatusBar(theme: "dark" | "light") {
   if (!sb) return;
   // Capacitor's Style.Dark = light text for dark backgrounds.
   void sb.setStyle({ style: theme === "dark" ? "DARK" : "LIGHT" }).catch(() => undefined);
-  if (nativePlatform() === "android") void sb.setBackgroundColor?.({ color: theme === "dark" ? "#0B0A0F" : "#FFF8F1" })?.catch(() => undefined);
+  if (nativePlatform() === "android") void sb.setBackgroundColor?.({ color: theme === "dark" ? "#0D0B0A" : "#FAF8F5" })?.catch(() => undefined);
 }
 
 /**

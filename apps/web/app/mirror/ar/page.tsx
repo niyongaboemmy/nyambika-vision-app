@@ -13,7 +13,7 @@ import { Icon } from "@/components/icons";
 
 export default function ArMirrorPage() {
   return (
-    <Suspense fallback={<Screen><div className="skeleton m-6 h-[60dvh] rounded-[32px]" /></Screen>}>
+    <Suspense fallback={<Screen width="narrow"><div className="skeleton m-6 h-[60dvh] rounded-[32px]" /></Screen>}>
       <ArPage />
     </Suspense>
   );
@@ -50,9 +50,9 @@ function ArPage() {
   }, [me, variant]);
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <TopBar back={`/mirror/3d${variant ? `?variant=${variant}` : ""}`} title={t("twin3d.ar")} />
-      <main className="px-4 pb-32">
+      <main className="lg:px-0 px-4 pb-32">
         <ErrorNote error={error} />
         {mrMirror && (
           <Link href={`/mirror/mr${variant ? `?variant=${variant}` : ""}`} className="glass mb-3 flex min-h-12 items-center gap-2 rounded-2xl px-4 text-sm font-bold">
@@ -66,7 +66,7 @@ function ArPage() {
             <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-white/10 text-gold" aria-hidden><Icon name="mirror" className="size-7" /></span>
             <p className="font-display text-xl font-black">AR mirror is a pilot</p>
             <p className="text-sm text-mut">Small test group · not on for you yet</p>
-            <Link href={`/mirror/3d${variant ? `?variant=${variant}` : ""}`} className="grad-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-semibold text-white"><Icon name="cube" className="size-5" /> Open my 3D twin</Link>
+            <Link href={`/mirror/3d${variant ? `?variant=${variant}` : ""}`} className="grad-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-semibold text-white"><Icon name="person" className="size-5" /> Try on my photo</Link>
           </section>
         ) : (
           <ArMirror items={items} initial={variant} />
@@ -74,7 +74,7 @@ function ArPage() {
       </main>
       <nav aria-label="Mirror mode" className="fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),14px)] z-30 flex justify-center">
         <div className="glass flex max-w-[calc(100%-32px)] rounded-full p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.45)]">
-          <Link href={`/mirror/3d${variant ? `?variant=${variant}` : ""}`} className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white/80"><Icon name="cube" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.title")}</span></Link>
+          <Link href={`/mirror/3d${variant ? `?variant=${variant}` : ""}`} className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white/80"><Icon name="person" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.title")}</span></Link>
           <span aria-current="page" className="flex min-h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#c81e4a] px-4 text-sm font-bold text-[#fff]"><Icon name="mirror" className="size-4 shrink-0" /> <span className="truncate">{t("twin3d.ar")}</span></span>
         </div>
       </nav>

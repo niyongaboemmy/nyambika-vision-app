@@ -96,7 +96,7 @@ export function CircleAsk({ look, open, onClose, intentLabel }: { look: Look; op
           </div>
           {candidates && candidates.length < 2 && <p className="mt-3 text-sm text-gold">Needs 2+ finished looks</p>}
           <label className="mt-4 block text-xs font-semibold uppercase tracking-widest text-mut" htmlFor="circle-q">Your question</label>
-          <input id="circle-q" value={question} maxLength={120} onChange={(e) => setQuestion(e.target.value)} className="glass mt-1.5 h-12 w-full rounded-2xl px-4 outline-none" />
+          <input id="circle-q" value={question} maxLength={120} onChange={(e) => setQuestion(e.target.value)} className="field mt-2" />
           <div className="mt-2 flex flex-wrap gap-2">
             {["Which one for Saturday?", "Which colour suits me?", "Wedding: which one?"].map((q) => <Chip key={q} active={q === question} onClick={() => setQuestion(q)}>{q}</Chip>)}
           </div>

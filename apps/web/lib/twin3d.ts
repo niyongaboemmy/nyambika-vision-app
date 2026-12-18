@@ -74,6 +74,15 @@ export interface WardrobeItem {
   fromLook: boolean;
 }
 
+/** A garment on MyTwin's shelf. */
+export interface ShelfItem extends WardrobeItem {
+  priceRwf: number;
+  /** Not what was searched for, but the nearest there is. */
+  close?: boolean;
+  /** Every colour that can be tried, this one included. */
+  colours: { variantId: string; name: string; hex: string; cutout: string | null }[];
+}
+
 export interface Turnaround {
   persona: number;
   synthetic: boolean;
@@ -118,7 +127,10 @@ export interface PoseTracker {
 interface VisionModule {
   FilesetResolver: { forVisionTasks(base: string): Promise<unknown> };
   PoseLandmarker: {
-    createFromOptions(fs: unknown, o: object): Promise<{ detectForVideo(v: HTMLVideoElement, ts: number): { landmarks: Landmark[][] }; close(): void }>;
+    createFromOptions(fs: unknown, o: object): Promise<{
+      detectForVideo(v: HTMLVideoElement, ts: number): { landmarks: Landmark[][] };
+      close(): void;
+    }>;
   };
 }
 

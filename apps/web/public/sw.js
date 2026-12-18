@@ -1,6 +1,6 @@
 // Minimal offline shell: cache the app shell and static assets; never cache private looks or API calls.
 // E38: Web Push (order progress, looks ready, circle votes, quotes, event reminders).
-const CACHE = "nyambika-shell-v2";
+const CACHE = "nyambika-shell-v4";
 const DEV = ["localhost", "127.0.0.1"].includes(self.location.hostname);
 
 self.addEventListener("install", (e) => {
@@ -41,7 +41,7 @@ self.addEventListener("push", (e) => {
     self.registration.showNotification(d.title || "Nyambika", {
       body: (d.body || "") + progress,
       icon: "/icon.png",
-      badge: "/icon.png",
+      badge: "/badge.png",
       tag: d.tag || undefined,
       renotify: Boolean(d.tag && d.renotify),
       silent: Boolean(d.silent),

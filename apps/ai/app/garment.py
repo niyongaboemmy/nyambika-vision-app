@@ -145,6 +145,43 @@ def cutout(img: Image.Image) -> Image.Image:
     return out
 
 
+def _main_pieces(mask: np.ndarray) -> np.ndarray:
+    """The large pieces of a small mask, a cell wider all round; specks under a twentieth of the largest go."""
+    left, pieces = dilate(mask, 1), []
+    while left.any():
+        piece = np.zeros_like(left)
+        piece[tuple(np.argwhere(left)[0])] = True
+        while True:
+            grown = dilate(piece, 1) & left
+            if (grown == piece).all():
+                break
+            piece = grown
+        pieces.append(piece)
+        left = left & ~piece
+    big = max((p.sum() for p in pieces), default=0)
+    return np.any([p for p in pieces if p.sum() >= 0.05 * big], axis=0) if pieces else mask
+
+
+def clean_cutout(img: Image.Image) -> Image.Image:
+    """The garment alone, on any background: the cut-out model where this server has it, else the colour key above.
+
+    The colour key leaves grey smears from creased sheets and uneven light. The model's outline is used unless it
+    found next to nothing, or nearly the whole frame; loose specks are dropped."""
+    from . import matte
+
+    if not matte.available():
+        return cutout(img)
+    soft = np.asarray(matte.person(img))
+    solid = soft > 127
+    if not 0.03 < solid.mean() < 0.97:
+        return cutout(img)
+    k = max(1, round(max(solid.shape) / 160))
+    keep = np.asarray(Image.fromarray(_main_pieces(solid[::k, ::k])).resize(img.size, Image.NEAREST))
+    out = img.convert("RGB").convert("RGBA")
+    out.putalpha(Image.fromarray(np.where(keep, soft, 0).astype(np.uint8)))
+    return out
+
+
 # Exposure is judged on clipping, histogram spread and detail inside the garment, never on mean brightness:
 # a dark fabric on a white sheet is a correctly exposed photo. Thresholds calibrated on the seeded garments,
 # the procedural tees (dark/brown/mid/light) and synthetic under/over-exposed versions of them (tests).
@@ -192,7 +229,7 @@ def assess(img: Image.Image, category: str | None = None) -> dict:
     if not checks["resolution"]:
         notes.append(f"Photo is too small ({w}x{h}); use at least {MIN_SHORT_SIDE}px on the short side.")
 
-    cut = cutout(img)
+    cut = clean_cutout(img)
     alpha = np.asarray(cut)[..., 3] > 127
 
     exposure = exposure_stats(rgb, alpha)
@@ -224,7 +261,11 @@ def assess(img: Image.Image, category: str | None = None) -> dict:
 
     box = bbox(alpha)
     if box:
-        cut = cut.crop(box)
+        from .sleeves import clean  # sleeves builds on this package's imaging; imported late to avoid a cycle
+
+        # Shop thumbnails, 3D and try-on all use this file: no mannequin, stand or wall in it.
+        cut = clean(cut.crop(box))
+        cut = cut.crop(bbox(np.asarray(cut)[..., 3] > 127) or (0, 0, *cut.size))
     tryon_class, class_source = resolve_category(category, cut if box else None)
     embedding, colours = embed_image(cut)
     return {

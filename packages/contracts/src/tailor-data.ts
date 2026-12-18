@@ -85,6 +85,75 @@ export const TWIN_SIZE_PREFILL: Record<string, Measurements> = {
   XXL: { heightCm: 168, bustCm: 116, waistCm: 99, hipsCm: 123, inseamCm: 77, shoulderCm: 44, sleeveCm: 61, neckCm: 40 },
 };
 
+/** The same for men. */
+export const MEN_SIZE_PREFILL: Record<string, Measurements> = {
+  XS: { heightCm: 166, bustCm: 85, waistCm: 71, hipsCm: 87, inseamCm: 77, shoulderCm: 41, sleeveCm: 60, neckCm: 35 },
+  S: { heightCm: 169, bustCm: 91, waistCm: 77, hipsCm: 92, inseamCm: 78, shoulderCm: 43, sleeveCm: 61, neckCm: 37 },
+  M: { heightCm: 172, bustCm: 98, waistCm: 84, hipsCm: 98, inseamCm: 79, shoulderCm: 45, sleeveCm: 62, neckCm: 39 },
+  L: { heightCm: 175, bustCm: 106, waistCm: 92, hipsCm: 104, inseamCm: 80, shoulderCm: 47, sleeveCm: 63, neckCm: 41 },
+  XL: { heightCm: 177, bustCm: 114, waistCm: 101, hipsCm: 110, inseamCm: 81, shoulderCm: 49, sleeveCm: 64, neckCm: 43 },
+  XXL: { heightCm: 178, bustCm: 123, waistCm: 111, hipsCm: 117, inseamCm: 81, shoulderCm: 51, sleeveCm: 65, neckCm: 45 },
+};
+
+export const sizePrefill = (gender: string | null | undefined) => (gender === "MEN" ? MEN_SIZE_PREFILL : TWIN_SIZE_PREFILL);
+
+/** The everyday size nearest to a body, from chest, waist and hips. Null without any of them. */
+export function bodySize(m: Measurements, gender: string | null | undefined): string | null {
+  const keys = (["bustCm", "waistCm", "hipsCm"] as const).filter((k) => m[k] !== undefined);
+  if (!keys.length) return null;
+  const off = (s: Measurements) => keys.reduce((sum, k) => sum + Math.abs(m[k]! - s[k]!), 0);
+  return Object.entries(sizePrefill(gender)).sort((a, b) => off(a[1]) - off(b[1]))[0][0];
+}
+
+/** Room a shirt has around the chest, all the way round, by how it sits. */
+export const SHIRT_ROOM = { CLOSE: 4, REGULAR: 10, LOOSE: 18 } as const;
+
+/**
+ * A body from a shirt that fits: its width from armpit to armpit, laid flat, and how it sits. The chest follows from
+ * that; waist and hips are those usual for such a chest, for the shopper to correct.
+ */
+export function bodyFromShirt(widthCm: number, sits: keyof typeof SHIRT_ROOM, gender: string | null | undefined): Required<Pick<Measurements, "bustCm" | "waistCm" | "hipsCm">> {
+  const bust = Math.max(55, Math.round(widthCm * 2 - SHIRT_ROOM[sits]));
+  const rows = Object.values(sizePrefill(gender)) as Required<Measurements>[];
+  const i = Math.min(rows.length - 2, Math.max(0, rows.findIndex((r) => r.bustCm >= bust) - 1));
+  const [a, b] = bust > rows[rows.length - 1].bustCm ? rows.slice(-2) : [rows[i], rows[i + 1]];
+  const t = (bust - a.bustCm) / (b.bustCm - a.bustCm);
+  const at = (k: "waistCm" | "hipsCm") => Math.max(50, Math.round(a[k] + (b[k] - a[k]) * t));
+  return { bustCm: bust, waistCm: at("waistCm"), hipsCm: at("hipsCm") };
+}
+
+/** Chart for a garment whose maker gave none: each usual size reaches halfway to its neighbours. */
+export function usualChart(gender: string | null | undefined): SizeChartRow[] {
+  const rows = Object.entries(sizePrefill(gender)) as [string, Required<Measurements>][];
+  return rows.map(([size, m], i) => {
+    const range = (k: ChartKey): [number, number] => {
+      const [lo, hi] = [rows[i - 1]?.[1][k], rows[i + 1]?.[1][k]];
+      return [lo === undefined ? m[k] - 5 : Math.floor((lo + m[k]) / 2) + 1, hi === undefined ? m[k] + 5 : Math.floor((m[k] + hi) / 2)];
+    };
+    return { size, bustCm: range("bustCm"), waistCm: range("waistCm"), hipsCm: range("hipsCm") };
+  });
+}
+
+/** How one size sits on a body: cm too tight (+) or loose (−) at each place that matters for the garment. */
+export function sits(m: Measurements, row: SizeChartRow, category: string): { key: ChartKey; offCm: number }[] {
+  return relevantKeys(category).flatMap((key) => {
+    const [v, r] = [m[key], range(row, key)];
+    return v === undefined || !r ? [] : [{ key, offCm: v > r[1] ? v - r[1] : v < r[0] ? v - r[0] : 0 }];
+  });
+}
+
+export const FITS = ["CLOSE", "REGULAR", "LOOSE"] as const;
+export type Fit = (typeof FITS)[number];
+
+/** Move a recommendation to how the shopper likes clothes to sit. Never into a size that would be tight. */
+export function withFit(rec: SizeRecommendation, fit: Fit, offered: string[]): SizeRecommendation {
+  const i = offered.indexOf(rec.size);
+  const roomy = rec.fit.some((f) => f.offCm <= -2) && rec.fit.every((f) => f.offCm <= 0);
+  const size = fit === "LOOSE" ? offered[i + 1] : fit === "CLOSE" && roomy ? offered[i - 1] : undefined;
+  if (i < 0 || !size) return rec;
+  return { ...rec, size, notes: [fit === "LOOSE" ? "One size up, for your loose fit" : "One size down, for your close fit"], fit: [] };
+}
+
 // ── Size recommendation (FR-SIZE-02, E32) ─────────────────────────────────────
 
 /** One size-chart row; each measurement is an inclusive [min, max] cm range. */

@@ -77,7 +77,7 @@ export function DiscountField({ variantId, open, onChange }: { variantId: string
       {!applied?.code &&
         (editing ? (
           <div className="flex gap-2">
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))} maxLength={20} aria-label="Discount code" placeholder="CODE" autoFocus className="glass h-11 min-w-0 flex-1 rounded-2xl px-4 font-mono tracking-widest outline-none placeholder:text-white/40" />
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))} maxLength={20} aria-label="Discount code" placeholder="CODE" autoFocus className="field min-w-0 flex-1 font-mono tracking-widest" />
             <button type="button" onClick={check} disabled={busy || code.length < 3} className="glass h-11 rounded-2xl px-4 text-sm font-bold disabled:opacity-40">{busy ? "…" : "Apply"}</button>
           </div>
         ) : (
@@ -110,7 +110,7 @@ export function CollectionAlerts({ maker }: { maker: MakerSpace }) {
         <span className="block text-xs text-mut">{on ? "New collections only · reply STOP anytime" : `Get ${maker.name}'s new collections. At most a few a week.`}</span>
       </span>
       <button type="button" role="switch" aria-checked={on} aria-label="WhatsApp updates from this maker" onClick={toggle} className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? "bg-mint" : "bg-white/20"}`}>
-        <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${on ? "left-7" : "left-1"}`} />
+        <span className={`absolute top-1 size-6 rounded-full bg-[#fff] shadow transition-all ${on ? "left-7" : "left-1"}`} />
       </button>
     </section>
   );

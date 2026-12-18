@@ -7,7 +7,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "glass" | "ghost" | "danger" }) {
   const styles = {
-    primary: "grad-cta text-white shadow-[0_10px_30px_rgba(139,92,246,.35)]",
+    primary: "grad-cta text-white shadow-[0_10px_24px_-12px_rgba(122,48,20,.55)]",
     glass: "glass text-white",
     ghost: "text-txt/80 hover:text-txt",
     danger: "bg-red-600 text-white",
@@ -15,7 +15,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`press inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-5 font-semibold disabled:opacity-50 ${styles} ${className}`}
+      className={`press inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 font-semibold disabled:opacity-50 ${styles} ${className}`}
     />
   );
 }

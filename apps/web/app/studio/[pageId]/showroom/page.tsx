@@ -132,7 +132,7 @@ function BoothCard({ data, onSaved }: { data: VrStudio; onSaved: () => void }) {
           </Field>
           <div className="flex flex-wrap gap-2">
             <SButton onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save showroom"}</SButton>
-            <SLink href={`/m/${data.page.handle}/showroom`} variant="outline" target="_blank" rel="noreferrer"><Icon name="eye" className="size-4" /> Open showroom</SLink>
+            <SLink href={`/m/${data.page.handle}/showroom/vr`} variant="outline" target="_blank" rel="noreferrer"><Icon name="eye" className="size-4" /> Open showroom</SLink>
           </div>
           <Note ok={msg.ok} error={msg.error} />
         </>

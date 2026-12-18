@@ -51,7 +51,7 @@ export function MakerAccessPanel({ pageId, maker }: { pageId: string; maker: Mak
       </div>
       <div className="flex flex-wrap gap-2 [&>*]:flex-1 [&>*]:whitespace-nowrap">
         {active ? (
-          <Link href={`/studio/${pageId}/easy?assist=${maker.id}`} className="st-press st-cta inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-white">
+          <Link href={`/studio/${pageId}/easy?assist=${maker.id}`} className="st-press st-cta inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold text-white">
             <Icon name="users" className="size-4" /> Help {maker.name.split(" ")[0]}
           </Link>
         ) : (

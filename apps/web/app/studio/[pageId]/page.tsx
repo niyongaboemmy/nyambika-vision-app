@@ -240,7 +240,7 @@ export default function Home() {
                         <span className="shrink-0 text-xs font-semibold tabular-nums text-cocoa-2">{p.looks} looks · {p.orders} sold</span>
                       </span>
                       <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-paper-2">
-                        <span className="block h-full rounded-full bg-gradient-to-r from-terra to-violet" style={{ width: `${(p.looks / max) * 100}%` }} />
+                        <span className="block h-full rounded-full bg-gradient-to-r from-terra to-gold" style={{ width: `${(p.looks / max) * 100}%` }} />
                       </span>
                     </span>
                   </Link>

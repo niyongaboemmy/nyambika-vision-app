@@ -8,6 +8,9 @@ export const MAX_QTY = 5;
 export type DeliveryMode = "DELIVERY" | "PICKUP";
 
 export interface BagLine {
+  /** Gift that fits: bought for the owner of this gift access. */
+  giftAccessId?: string | null;
+  giftFor?: string | null;
   id: string;
   productId: string;
   variantId: string;

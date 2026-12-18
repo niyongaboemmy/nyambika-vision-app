@@ -1,0 +1,22 @@
+# Adds the try-on model to the stack. The host needs an NVIDIA GPU and the NVIDIA Container Toolkit.
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.gpu.yml up -d --build
+services:
+  vton:
+    build: { context: .., dockerfile: apps/vton-server/Dockerfile }
+    environment:
+      INFERENCE_POOL_KEY: ${INFERENCE_POOL_KEY:?set INFERENCE_POOL_KEY}
+    deploy:
+      resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/v2/models/vton/ready')"]
+      interval: 10s
+      start_period: 5m
+      retries: 6
+    restart: unless-stopped
+  ai:
+    environment:
+      VTON_PROVIDER: routed
+      INFERENCE_ROUTING: "1"
+      INFERENCE_POOL_URL: http://vton:8080
+      INFERENCE_POOL_KEY: ${INFERENCE_POOL_KEY:?set INFERENCE_POOL_KEY}
+      INFERENCE_POOL_REGION: ${INFERENCE_POOL_REGION:-rw}

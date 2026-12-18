@@ -37,6 +37,7 @@ class BuildIn(BaseModel):
     yaw_deg: list[float] = Field(default_factory=list, max_length=cap.MAX_FRAMES)
     measurements: dict[str, float] = Field(default_factory=dict)
     size_estimate: str | None = None
+    cut: Literal["WOMEN", "MEN"] | None = None  # which size table fills in what was not measured
     skin_rgb: list[float] | None = Field(default=None, min_length=3, max_length=3)
     style: Literal["stylised", "photoreal"] = "stylised"
     provider: str | None = None
@@ -102,7 +103,7 @@ def build(body: BuildIn):
     def run():
         _jobs[job_id]["status"] = "RUNNING"
         try:
-            r = provider.build(frames, body.yaw_deg, body.measurements, body.size_estimate, body.skin_rgb, body.style, body.request_id, progress)
+            r = provider.build(frames, body.yaw_deg, body.measurements, body.size_estimate, body.skin_rgb, body.style, body.request_id, progress, body.cut)
             _jobs[job_id].update(status=r["status"], progress=100, result=_encode(r))
         except NotImplementedError as exc:
             _jobs[job_id].update(status="FAILED", progress=100, error=str(exc))

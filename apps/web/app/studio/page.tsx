@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LogoMark } from "@/components/logo";
 import { InfoTip } from "@/components/kit";
 import { Badge, Card, Field, Icon, Input, Monogram, Note, SButton, ScreenSkeleton, Steps, Textarea, type IconName } from "@/components/studio";
 import { Brand, pageStatusLabel } from "@/components/studio-shell";
@@ -34,7 +35,7 @@ export default function StudioHome() {
       <header className="st-glass-light hairline-b sticky top-0 z-30">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
           <Brand label={t("studio.title")} />
-          <a href="/" className="st-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3.5 text-sm font-bold text-cocoa">
+          <a href="/" className="st-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 text-sm font-bold text-cocoa">
             <Icon name="eye" className="size-4" /> Shopper view
           </a>
         </div>
@@ -73,7 +74,7 @@ export default function StudioHome() {
         )}
         {pages && pages.length === 0 && !creating && (
           <div className="st-hero relative overflow-hidden rounded-[30px] p-6 text-center sm:p-10">
-            <div className="orb mx-auto size-16 animate-orb rounded-full opacity-90 shadow-[0_12px_40px_-8px_rgba(224,112,63,.7)]" />
+            <LogoMark className="mx-auto size-16" />
             <h2 className="mt-5 font-display text-2xl font-black tracking-tight text-cocoa">Your own page on Nyambika</h2>
             <p className="mx-auto mt-2 max-w-md text-[15px] text-cocoa-2">Tailors · cooperatives · sellers</p>
             <ul className="mx-auto mt-5 grid max-w-md gap-2 text-left text-sm font-semibold text-cocoa">

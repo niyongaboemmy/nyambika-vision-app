@@ -42,7 +42,7 @@ export function SButton({ variant = "primary", className = "", ...p }: ButtonHTM
   return (
     <button
       {...p}
-      className={`st-press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 text-sm font-bold disabled:pointer-events-none disabled:opacity-45 ${SBTN[variant]} ${className}`}
+      className={`st-press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold disabled:pointer-events-none disabled:opacity-45 ${SBTN[variant]} ${className}`}
     />
   );
 }
@@ -50,7 +50,7 @@ export function SButton({ variant = "primary", className = "", ...p }: ButtonHTM
 /** Same look as SButton for navigation (a real link, never a button nested in a link). */
 export function SLink({ href, variant = "primary", className = "", children, ...p }: { href: string; variant?: SVariant; className?: string; children: ReactNode; target?: string; rel?: string; "aria-label"?: string }) {
   return (
-    <Link href={href} {...p} className={`st-press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 text-sm font-bold ${SBTN[variant]} ${className}`}>
+    <Link href={href} {...p} className={`st-press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold ${SBTN[variant]} ${className}`}>
       {children}
     </Link>
   );
@@ -105,7 +105,7 @@ export function Field({ label, hint, children, group }: { label: string; hint?: 
 
 // Filled field (iOS): a tinted fill gives the affordance, no outline; focus lifts it to the card surface with a ring.
 const inputCls =
-  "min-h-11 w-full rounded-2xl bg-fill px-3.5 py-3 text-[15px] text-cocoa placeholder:text-cocoa-3 outline-none transition focus:bg-white focus:ring-2 focus:ring-violet-ink/60 disabled:opacity-60";
+  "min-h-11 w-full rounded-2xl bg-fill px-3.5 py-3 text-[15px] text-cocoa placeholder:text-cocoa-3 outline-none transition focus:bg-white disabled:opacity-60";
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={`${inputCls} ${p.className ?? ""}`} />;
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={`${inputCls} min-h-28 leading-relaxed ${p.className ?? ""}`} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
@@ -319,7 +319,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
               if (!on) haptic("light");
               onChange(o.value);
             }}
-            className={`hit st-press relative inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${on ? `text-cocoa ${thumb ? "" : "bg-white shadow-sm"}` : "text-cocoa-2 hover:text-cocoa"}`}
+            className={`hit st-press relative inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors ${on ? `text-cocoa ${thumb ? "" : "bg-white shadow-sm"}` : "text-cocoa-2 hover:text-cocoa"}`}
           >
             {o.label}
             {o.count !== undefined && (
@@ -367,7 +367,7 @@ export function Kpi({ label, value, hint, spark, tone = "terra", warn, className
         {warn && <Icon name="alert" className="size-3.5 text-gold-ink" />}
         {label}
       </p>
-      <p className="break-words font-display text-[clamp(1.25rem,5.5vw,1.5rem)] font-black leading-tight tracking-tight text-cocoa tabular-nums">{value}</p>
+      <p className="whitespace-nowrap font-display text-[clamp(1.125rem,5.2vw,1.5rem)] font-black leading-tight tracking-tight text-cocoa tabular-nums">{value}</p>
       {spark && spark.length > 1 && <Sparkline data={spark} tone={tone} className="mt-auto" />}
       {hint && <p className="text-xs text-cocoa-2">{hint}</p>}
     </div>
@@ -377,7 +377,7 @@ export function Kpi({ label, value, hint, spark, tone = "terra", warn, className
 /** Usage meter with text label (allowance, makers seats, readiness). */
 export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
   const r = Math.min(1, value / Math.max(1, max));
-  const color = r >= 1 ? "bg-red-600" : r >= 0.8 ? "bg-amber-500" : "bg-gradient-to-r from-terra to-violet";
+  const color = r >= 1 ? "bg-red-600" : r >= 0.8 ? "bg-amber-500" : "bg-gradient-to-r from-terra to-gold";
   return (
     <div>
       <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
@@ -427,7 +427,7 @@ export function Steps({ steps, current, label = "Progress" }: { steps: string[];
         const on = i === current;
         return (
           <li key={s} aria-current={on ? "step" : undefined} className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className={`h-1.5 rounded-full transition-colors duration-500 ${done ? "bg-cocoa" : on ? "bg-gradient-to-r from-terra to-violet" : "bg-paper-3"}`} />
+            <span className={`h-1.5 rounded-full transition-colors duration-500 ${done ? "bg-cocoa" : on ? "bg-gradient-to-r from-terra to-gold" : "bg-paper-3"}`} />
             <span className={`truncate text-[11px] font-bold ${on ? "text-cocoa" : "text-cocoa-2"}`}>
               <span className="sr-only">{done ? "Completed: " : on ? "Current: " : ""}</span>
               {i + 1}. {s}

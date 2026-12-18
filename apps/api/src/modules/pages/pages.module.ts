@@ -45,7 +45,7 @@ export class PagesController {
         products: {
           where: { status: "PUBLISHED" },
           orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-          include: { variants: true, makers: { include: { coopMember: true } }, media: { where: { kind: "STUDIO" } } },
+          include: { variants: true, makers: { include: { coopMember: true } }, media: { where: { kind: { in: ["STUDIO", "DEMO"] } } } },
         },
         _count: { select: { follows: true } },
       },
@@ -74,10 +74,12 @@ export class PagesController {
         priceRwf: p.priceRwf,
         madeToOrder: p.madeToOrder,
         leadTimeDays: p.leadTimeDays,
-        readiness: p.readiness,
+        audience: p.audience,
+        readiness: p.tryOn === "OFF" ? "NOT_SUPPORTED" : p.readiness,
+        tryOn: p.tryOn,
         featured: p.featured,
         makers: p.makers.filter((m) => m.coopMember.attributionConsent).map((m) => m.coopMember.name),
-        studio: p.media.map((m) => this.storage.publicUrl(m.path)),
+        studio: p.media.filter((m) => m.kind === "STUDIO").map((m) => this.storage.publicUrl(m.path)),
         variants: p.variants.map((v) => ({
           id: v.id,
           colourName: v.colourName,
@@ -85,6 +87,9 @@ export class PagesController {
           sizes: v.sizes,
           inStock: v.stock > 0 || p.madeToOrder,
           image: this.storage.publicUrl(v.imagePath),
+          cutout: this.storage.publicUrl(v.cutoutPath),
+          // The garment on the demo model, for the looping preview on its page.
+          demo: this.storage.publicUrl(p.media.find((m) => m.kind === "DEMO" && m.path.includes(v.id))?.path),
         })),
       })),
       reviews: reviews.map((r) => ({ rating: r.rating, text: r.text, by: r.order.shopper.name ?? "Shopper", at: r.createdAt })),

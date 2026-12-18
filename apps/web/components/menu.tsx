@@ -5,7 +5,11 @@ import { ThemeToggle } from "@/components/kit";
 import { Icon, type IconName } from "@/components/icons";
 import { Group, GroupRow } from "@/components/ios";
 import { Chip, Sheet } from "@/components/ui";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import type { MeasurementsView } from "@/lib/tailor";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 const LABELS: Record<Locale, string> = { rw: "Kinyarwanda", en: "English", fr: "Français", sw: "Kiswahili (beta)" };
 
@@ -19,11 +23,9 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
     {
       header: "You",
       items: [
-        { href: "/mirror", icon: "mirror", label: "My twin", tone: "violet" },
-        { href: "/mirror/3d", icon: "cube", label: t("twin3d.title"), tone: "violet" },
-        { href: "/measurements", icon: "ruler", label: t("tailor.measurements"), tone: "sky" },
+        { href: "/mirror/3d", icon: "hanger", label: t("twin3d.tryIn3d"), tone: "violet" },
+        { href: "/looks", icon: "heart", label: t("lib.title"), tone: "red" },
         { href: "/wardrobe", icon: "hanger", label: "Wardrobe", tone: "gold" },
-        { href: "/saved", icon: "heart", label: "Saved looks", tone: "red" },
       ],
     },
     {
@@ -47,7 +49,7 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
   ];
   return (
     <Sheet open={open} onClose={onClose} detent="large">
-      <p className="mb-3 truncate px-4 text-sm font-semibold text-mut">{me?.name ?? me?.phone}</p>
+      {me && <ProfileCard open={open} />}
       <nav aria-label="Menu" className="space-y-5">
         {groups.map((g) => (
           <Group key={g.header} header={g.header}>
@@ -62,9 +64,37 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
       <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 py-0.5" role="group" aria-label="Language">
         {LOCALES.map((l) => <Chip key={l} active={l === locale} onClick={() => setLocale(l)}>{LABELS[l]}</Chip>)}
       </div>
-      <button onClick={() => { void signOut(); onClose(); }} className="press mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-mut hover:text-txt">
+      <button onClick={() => { void signOut(); onClose(); }} className="press mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-mut hover:text-txt">
         <Icon name="logout" className="size-4" /> Sign out
       </button>
     </Sheet>
+  );
+}
+
+/** MyTwin is the profile: one card with the shopper's photo, name, gender and size. */
+function ProfileCard({ open }: { open: boolean }) {
+  const { me, t } = useSession();
+  const [photo, setPhoto] = useState<{ src: string; studio: boolean } | null>(null);
+  const [size, setSize] = useState<string | null>(null);
+  const hasTwin = Boolean(me?.hasTwin);
+  useEffect(() => {
+    if (!open) return;
+    let on = true;
+    if (hasTwin) void api<{ twin: { preview: string; kind: string } | null }>("/twin").then((r) => on && setPhoto(r.twin && { src: r.twin.preview, studio: r.twin.kind !== "PHOTO" }), () => {});
+    void api<MeasurementsView>("/measurements").then((v) => on && setSize(v.size), () => {});
+    return () => void (on = false);
+  }, [open, hasTwin]);
+  const about = [me?.wears && t(me.wears === "MEN" ? "gender.man" : "gender.woman"), size].filter(Boolean).join(" · ");
+  return (
+    <Link href="/mirror" aria-label={t("mirror.title")} className="press mb-5 flex items-center gap-4 rounded-[22px] bg-fill p-3 pr-4 transition-colors hover:bg-surface-3">
+      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-gold ring-offset-2 ring-offset-[var(--sheet-bg)]">
+        {photo ? <img src={photo.src} alt="" className={`size-full origin-top animate-fade object-cover object-top ${photo.studio ? "-translate-y-[34%] scale-[4.2]" : "translate-y-[2%] scale-[2.3]"}`} /> : <Icon name={hasTwin ? "person" : "camera"} className="size-7 text-gold" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-display text-xl font-bold tracking-[-0.01em]">{me?.name ?? t("mirror.title")}</span>
+        <span className="block truncate text-sm text-mut">{hasTwin ? about || me?.phone : "Add your photo"}</span>
+      </span>
+      <Icon name="chevron" className="size-4 shrink-0 text-mut" />
+    </Link>
   );
 }

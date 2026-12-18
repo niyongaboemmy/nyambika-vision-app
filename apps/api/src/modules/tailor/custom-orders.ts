@@ -177,7 +177,18 @@ export class CustomOrdersService implements OnModuleInit, OnModuleDestroy {
       }
     }
     let previewSource: string | null = null;
-    if (req.sharePreview) {
+    if (req.ownPieceId) {
+      // A garment they brought (snapped, or a fabric cut in a style): its look is the picture for the tailor.
+      const own = await this.prisma.ownPiece.findFirst({ where: { id: req.ownPieceId, userId } });
+      if (!own) throw new NotFoundException("That piece isn't yours");
+      title = ["FABRIC", "FAMILY"].includes(own.source) ? `${own.title} in your fabric` : `${own.title} like your photo`;
+      spec = { ...spec, ownPieceId: own.id } as MorphSpec;
+      if (req.sharePreview) {
+        if (!own.outputPath) throw new BadRequestException("That look isn't ready yet");
+        previewSource = own.outputPath;
+      }
+    }
+    if (req.sharePreview && !previewSource) {
       if (!req.renderId) throw new BadRequestException("Pick the preview you want to share");
       const g = await this.prisma.generation.findFirst({ where: { id: req.renderId, userId, status: "DELIVERED" } });
       if (!g?.outputPath) throw new BadRequestException("That preview isn't ready yet");

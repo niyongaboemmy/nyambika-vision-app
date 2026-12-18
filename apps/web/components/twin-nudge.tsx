@@ -47,7 +47,7 @@ export function TwinNudge({ place, index = 0 }: { place: "home" | "stream"; inde
   }
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),12px)+120px)] z-30 flex justify-center px-4">
-      <div className="glass pointer-events-auto flex max-w-[440px] animate-rise items-center gap-1 rounded-full py-1 pl-4 pr-1 text-sm shadow-[0_8px_30px_rgba(139,92,246,.35)]">
+      <div className="glass pointer-events-auto flex max-w-[440px] animate-rise items-center gap-1 rounded-full py-1 pl-4 pr-1 text-sm shadow-[0_8px_30px_rgba(192,86,43,.35)]">
         <Link href="/mirror" onClick={click} className="flex min-h-10 items-center gap-2 font-semibold">
           <Icon name="sparkle" className="mr-1 inline size-4 align-[-3px]" />{t("twin.nudgeSoft")} <span aria-hidden>→</span>
         </Link>

@@ -105,7 +105,7 @@ export default function NetworkMigration() {
       <div className="space-y-4">
         <div className="-mt-2 flex items-center justify-between gap-3">
           <h2 className="font-display text-lg font-black tracking-tight text-cocoa">Whole network</h2>
-          <a href="/admin?tab=Migration" className="st-press inline-flex min-h-11 items-center gap-1 rounded-2xl px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">Per-page view <Icon name="chevron" className="size-4" /></a>
+          <a href="/admin?tab=Migration" className="st-press inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">Per-page view <Icon name="chevron" className="size-4" /></a>
         </div>
 
         <Card className="space-y-3">
@@ -114,7 +114,7 @@ export default function NetworkMigration() {
               <span className="text-[13px] font-bold text-cocoa">At a time</span>
               <Select value={concurrency} onChange={(e) => setConcurrency(e.target.value)}>{[1, 2, 4, 6, 8, 12, 16].map((n) => <option key={n}>{n}</option>)}</Select>
             </label>
-            <label className={`st-press flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-paper-3 bg-paper px-4 text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy === "upload" ? "opacity-50" : ""}`}>
+            <label className={`st-press flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-dashed border-paper-3 bg-paper px-4 text-sm font-bold text-cocoa hover:border-cocoa-3 focus-within:outline focus-within:outline-[2.5px] focus-within:outline-violet-ink ${busy === "upload" ? "opacity-50" : ""}`}>
               <Icon name="upload" className="size-4" /> {busy === "upload" ? "Uploading…" : "Start wave (.json)"}
               <input type="file" accept="application/json,.json" className="sr-only" disabled={!!busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
             </label>
@@ -178,7 +178,7 @@ export default function NetworkMigration() {
                   {Object.entries(d.defects).map(([k, v]) => (
                     <li key={k}>
                       <div className="flex justify-between text-sm"><span className="font-bold text-cocoa">{DEFECT_LABEL[k] ?? k}</span><span className="tabular-nums text-cocoa-2">{v}</span></div>
-                      <span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-paper-2"><span className="block h-full rounded-full bg-gradient-to-r from-terra to-violet" style={{ width: `${(v / maxDefect) * 100}%` }} /></span>
+                      <span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-paper-2"><span className="block h-full rounded-full bg-gradient-to-r from-terra to-gold" style={{ width: `${(v / maxDefect) * 100}%` }} /></span>
                     </li>
                   ))}
                 </ul>
@@ -217,8 +217,8 @@ export default function NetworkMigration() {
                   </ul>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <a href={`/api/admin/migration/network/${d.wave.id}/redirects?format=csv`} onClick={() => setTimeout(load, 800)} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> CSV map</a>
-                  <a href={`/api/admin/migration/network/${d.wave.id}/redirects?format=nginx`} onClick={() => setTimeout(load, 800)} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> nginx map</a>
+                  <a href={`/api/admin/migration/network/${d.wave.id}/redirects?format=csv`} onClick={() => setTimeout(load, 800)} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-3 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> CSV map</a>
+                  <a href={`/api/admin/migration/network/${d.wave.id}/redirects?format=nginx`} onClick={() => setTimeout(load, 800)} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-3 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> nginx map</a>
                 </div>
               </Card>
             </div>

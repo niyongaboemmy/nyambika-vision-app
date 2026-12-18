@@ -73,7 +73,7 @@ export function Garment3dCard({ productId, title, canManage }: { productId: stri
 
   return (
     <section aria-labelledby="xr3d-t" className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-sky-50 via-white to-violet-50 p-4 sm:p-5">
-      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[conic-gradient(from_200deg,rgba(56,189,248,.25),rgba(139,92,246,.2),transparent_60%)] blur-2xl" />
+      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[conic-gradient(from_200deg,rgba(56,189,248,.25),rgba(192,86,43,.2),transparent_60%)] blur-2xl" />
       <div className="relative space-y-3">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cocoa text-white shadow-[0_8px_18px_-8px_rgba(29,24,20,.7)]">

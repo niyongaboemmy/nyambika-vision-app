@@ -74,7 +74,7 @@ export default function Trust() {
   return (
     <Screen>
       <TopBar back="/" title={t("trust.title")} large />
-      <main className="space-y-6 px-4 pb-12 pt-3">
+      <main className="space-y-6 px-4 pb-12 pt-3 lg:columns-2 lg:gap-8 lg:space-y-0 lg:px-0 lg:pt-0 lg:[&>*]:mb-8 lg:[&>*]:break-inside-avoid">
         <ErrorNote error={error} />
         <div>
           <Group header="Your promise">
@@ -99,14 +99,16 @@ export default function Trust() {
               <GroupRow
                 icon="mirror"
                 tone="violet"
-                title="My twin"
+                title="MyTwin"
                 subtitle={data.twin ? `v${data.twin.version} · size ${data.twin.size ?? "—"} · ${new Date(data.twin.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "No twin · looks use an AI model"}
                 value={data.twin ? "View" : "Create"}
                 href="/mirror?next=%2Ftrust"
               />
               <GroupRow icon="sparkle" tone="terra" title="Looks" value={<span className="tabular">{data.counts.looks}</span>} />
-              <GroupRow icon="heart" tone="red" title="Saved looks" value={<span className="tabular">{data.counts.saved}</span>} href="/saved" />
+              <GroupRow icon="heart" tone="red" title="Saved looks" value={<span className="tabular">{data.counts.saved}</span>} href="/looks" />
               <GroupRow icon="bag" tone="gold" title="Orders" value={<span className="tabular">{data.counts.orders}</span>} href="/orders" />
+              {data.twin && <GroupRow icon="gift" tone="terra" title={t("gift.title")} subtitle={t("gift.row")} href="/gifts" />}
+              <GroupRow icon="diary" tone="violet" title={t("diary.title")} subtitle={t("diary.row")} href="/diary" />
             </Group>
 
             <Group

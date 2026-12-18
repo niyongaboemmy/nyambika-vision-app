@@ -84,11 +84,31 @@ enum GenerationStatus {
   FAILED
 }
 
+/// Who a garment is cut for; on a shopper, which garments they wear (UNISEX = everything).
+enum Audience {
+  WOMEN
+  MEN
+  UNISEX
+}
+
+enum Fit {
+  CLOSE
+  REGULAR
+  LOOSE
+}
+
 model User {
+  ownPieces   OwnPiece[]
+  lookShares  LookShare[]
+  tryOnPasses TryOnPass[]
   id          String           @id @default(cuid())
   phone       String           @unique
   name        String?
   locale      String           @default("en")
+  /// Gender, WOMEN or MEN. Chosen by the shopper, never guessed from a photo; null = not asked yet.
+  wears       Audience?
+  /// How close they like clothes to sit; moves their size advice.
+  fit         Fit              @default(REGULAR)
   createdAt   DateTime         @default(now())
   deletedAt   DateTime?
   roles       RoleAssignment[]
@@ -179,58 +199,67 @@ model Follow {
 
 /// A maker inside a cooperative page (FR-COOP-02/04/05).
 model CoopMember {
-  id                   String         @id @default(cuid())
-  pageId               String
-  page                 Page           @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  userId               String?
-  name                 String
-  phone                String         @default("")
-  momoMerchant         String         @default("")
-  active               Boolean        @default(true)
-  attributionConsent   Boolean        @default(true)
-  createdAt            DateTime       @default(now())
-  products             ProductMaker[]
+  id                 String         @id @default(cuid())
+  pageId             String
+  page               Page           @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  userId             String?
+  name               String
+  phone              String         @default("")
+  momoMerchant       String         @default("")
+  active             Boolean        @default(true)
+  attributionConsent Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  products           ProductMaker[]
 }
 
 model SizeChart {
-  id        String    @id @default(cuid())
-  pageId    String
-  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  name      String
+  id       String    @id @default(cuid())
+  pageId   String
+  page     Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  name     String
   /// [{size:"M", chestCm:[88,94], heightRatio:[0.24,0.27]}]
-  rows      Json
-  products  Product[]
+  rows     Json
+  products Product[]
 }
 
 model Product {
-  id             String                       @id @default(cuid())
+  id             String         @id @default(cuid())
   pageId         String
-  page           Page                         @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  page           Page           @relation(fields: [pageId], references: [id], onDelete: Cascade)
   title          String
-  description    String                       @default("")
+  description    String         @default("")
   category       String
+  audience       Audience       @default(UNISEX)
   priceRwf       Int
-  madeToOrder    Boolean                      @default(false)
-  leadTimeDays   Int                          @default(0)
+  madeToOrder    Boolean        @default(false)
+  leadTimeDays   Int            @default(0)
   styles         String[]
   occasions      String[]
-  fabric         String                       @default("")
-  status         ProductStatus                @default(DRAFT)
-  readiness      TryOnReadiness               @default(NOT_ASSESSED)
+  fabric         String         @default("")
+  status         ProductStatus  @default(DRAFT)
+  readiness      TryOnReadiness @default(NOT_ASSESSED)
   readinessNotes String[]
+  /// The maker's choice: may shoppers try this on, and may they share the picture.
+  tryOn          TryOnAccess    @default(PUBLIC)
   qualityScore   Float?
-  payoutTarget   PayoutTarget                 @default(PAGE)
-  featured       Boolean                      @default(false)
+  payoutTarget   PayoutTarget   @default(PAGE)
+  featured       Boolean        @default(false)
   submittedById  String?
   sizeChartId    String?
-  sizeChart      SizeChart?                   @relation(fields: [sizeChartId], references: [id])
-  createdAt      DateTime                     @default(now())
-  updatedAt      DateTime                     @updatedAt
+  sizeChart      SizeChart?     @relation(fields: [sizeChartId], references: [id])
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
   variants       Variant[]
   media          MediaAsset[]
   makers         ProductMaker[]
 
   @@index([pageId, status])
+}
+
+enum TryOnAccess {
+  PUBLIC
+  PRIVATE
+  OFF
 }
 
 model ProductMaker {
@@ -243,13 +272,13 @@ model ProductMaker {
 }
 
 model Variant {
-  id          String       @id @default(cuid())
+  id          String                     @id @default(cuid())
   productId   String
-  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product     Product                    @relation(fields: [productId], references: [id], onDelete: Cascade)
   colourName  String
   colourHex   String
   sizes       String[]
-  stock       Int          @default(0)
+  stock       Int                        @default(0)
   /// Garment cut-out used for try-on (path in the media store).
   cutoutPath  String?
   imagePath   String?
@@ -270,20 +299,28 @@ model MediaAsset {
 }
 
 /// Persistent photo twin (CR-02). Image bytes are AES-256-GCM encrypted at rest.
+/// PHOTO: as taken. STUDIO: the same person, cut out and stood in the studio. VIRTUAL: designed, no real person.
+enum TwinKind {
+  PHOTO
+  STUDIO
+  VIRTUAL
+}
+
 model Twin {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  version     Int       @default(1)
-  encPath     String
-  iv          String
-  authTag     String
-  mime        String
-  size        String?
-  checks      Json
-  consentId   String
-  createdAt   DateTime  @default(now())
-  deletedAt   DateTime?
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version   Int       @default(1)
+  encPath   String
+  iv        String
+  authTag   String
+  mime      String
+  kind      TwinKind  @default(PHOTO)
+  size      String?
+  checks    Json
+  consentId String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
 }
 
 /// Append-only consent ledger with a hash chain (plan §17).
@@ -312,24 +349,25 @@ model IntentSession {
 }
 
 model Look {
-  id              String         @id @default(cuid())
+  id              String        @id @default(cuid())
   userId          String
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   intentSessionId String
-  intentSession   IntentSession  @relation(fields: [intentSessionId], references: [id], onDelete: Cascade)
+  intentSession   IntentSession @relation(fields: [intentSessionId], references: [id], onDelete: Cascade)
   productId       String
   variantId       String
   rank            Int
-  score           Float          @default(0)
+  score           Float         @default(0)
   generationId    String?
-  generation      Generation?    @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  generation      Generation?   @relation(fields: [generationId], references: [id], onDelete: SetNull)
   savedAt         DateTime?
-  createdAt       DateTime       @default(now())
+  createdAt       DateTime      @default(now())
 
   @@index([userId, savedAt])
 }
 
 model Generation {
+  share        LookShare?
   id           String           @id @default(cuid())
   userId       String
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -409,6 +447,8 @@ model Order {
   payoutLabel    String
   idempotencyKey String       @unique
   lookId         String?
+  /// Gift that fits: the order is a gift for the owner of this gift access.
+  giftAccessId   String?
   readyBy        DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -647,6 +687,8 @@ model WardrobeEvent {
   budgetMax       Int?
   intentSessionId String?
   reminderSentAt  DateTime?
+  /// Look diary: the one "last time you wore…" hint before the event.
+  diaryHintAt     DateTime?
   createdAt       DateTime         @default(now())
   outfits         WardrobeOutfit[]
 
@@ -1034,6 +1076,8 @@ model BagItem {
   size      String
   qty       Int      @default(1)
   lookId    String?
+  /// Gift that fits: bought for the owner of this gift access, at the size their twin wears.
+  giftAccessId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1728,6 +1772,7 @@ model InferencePolicy {
   updatedBy String?
   updatedAt DateTime @updatedAt
 }
+
 // ==== E35 Maker Space 3D shelf + VR showroom + virtual fashion shows (FR-VR-01..05, 07, 08) ====
 
 /// Per-page showroom booth settings (FR-VR-01/03). No row = defaults (on, every approved 3D piece).
@@ -1898,4 +1943,200 @@ model ProductCopy {
   updatedAt   DateTime @updatedAt
 
   @@unique([productId, locale])
+}
+
+/// A shopper's public link to one of their looks. Deleting the row stops the link; so does deleting the picture.
+model LookShare {
+  token        String     @id
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generationId String     @unique
+  generation   Generation @relation(fields: [generationId], references: [id], onDelete: Cascade)
+  productId    String
+  views        Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@index([userId])
+  @@index([productId])
+}
+
+/// One paid try-on, bought when the day's free ones are used. Given back when the picture fails.
+model TryOnPass {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountRwf    Int
+  provider     String
+  providerRef  String    @unique
+  status       String    @default("PENDING")
+  generationId String?   @unique
+  createdAt    DateTime  @default(now())
+  settledAt    DateTime?
+
+  @@index([userId, status])
+}
+
+/// A garment the shopper brought (Wave 2): snapped on someone, sent on WhatsApp, made from a fabric photo, or
+/// photographed in their closet. Private to them; only the garment is kept, never a person. Rendered on their twin
+/// through the generation queue (job "own"), like a catalogue piece.
+model OwnPiece {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SNAP | WHATSAPP | FABRIC | CLOSET
+  source      String
+  /// In their closet (CLOSET), or one they would like (the rest)
+  owned       Boolean           @default(false)
+  title       String
+  /// dress | top | skirt | shirt | t-shirt (the try-on model's classes)
+  category    String
+  colourHex   String
+  cutoutPath  String
+  /// A set: the garments worn under this one, put on first: [{ category, cutoutPath }]
+  under       Json?
+  /// FABRIC: the style it was cut in and the fabric photo
+  style       String?
+  fabricPath  String?
+  /// The pieces from one photo share it (a top and a skirt; a closet photo)
+  batchId     String?
+  /// Visual fingerprint (64 numbers, as Variant.embedding), for "similar for sale"
+  print       Float[]
+  /// The look on their twin: null until asked for
+  status      GenerationStatus?
+  twinKey     String?
+  outputPath  String?
+  guard       Json?
+  c2pa        Json?
+  latencyMs   Int?
+  createdAt   DateTime          @default(now())
+  deliveredAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([batchId])
+}
+
+
+// ==== Wave 3: habits and groups ====
+
+/// A shopper's daily habits: the morning mirror and having the shop shown on their twin.
+model Habit {
+  userId      String    @id
+  morning     Boolean   @default(false)
+  /// Hour (Kigali time) the morning picture is sent.
+  morningHour Int       @default(7)
+  /// Town for the weather (never a precise location).
+  place       String    @default("Kigali")
+  dressShop   Boolean   @default(false)
+  dressedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+/// Morning mirror: one outfit from what the shopper owns, for one day, on their twin. rank 0 is the morning's pick.
+model MorningLook {
+  id         String            @id @default(cuid())
+  userId     String
+  day        String
+  rank       Int
+  /// [{ kind: "VARIANT" | "OWN", id, category, title, colourHex }]
+  items      Json
+  weather    Json?
+  reason     String            @default("")
+  status     GenerationStatus  @default(QUEUED)
+  twinKey    String            @default("")
+  outputPath String?
+  guard      Json?
+  notifiedAt DateTime?
+  createdAt  DateTime          @default(now())
+
+  @@unique([userId, day, rank])
+  @@index([userId, day])
+}
+
+/// Gift that fits: the twin's owner lets one person see pieces on their twin and their size, never their photo.
+model GiftAccess {
+  id        String    @id @default(cuid())
+  ownerId   String
+  token     String    @unique
+  /// What the owner calls the person they gave it to ("Diane").
+  label     String
+  giverId   String?
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@index([ownerId])
+}
+
+/// A piece seen on the owner's twin by the giver. Not in the owner's looks: a gift stays a surprise.
+model GiftLook {
+  id         String           @id @default(cuid())
+  accessId   String
+  giverId    String
+  variantId  String
+  status     GenerationStatus @default(QUEUED)
+  twinKey    String           @default("")
+  outputPath String?
+  guard      Json?
+  createdAt  DateTime         @default(now())
+
+  @@unique([accessId, variantId, twinKey])
+  @@index([accessId])
+}
+
+/// Dress the family: one fabric for an event; each member sees it on their own twin, in their own cut.
+model FamilyGroup {
+  id         String         @id @default(cuid())
+  hostId     String
+  token      String         @unique
+  title      String
+  date       DateTime?
+  fabricPath String
+  colourHex  String         @default("#808080")
+  orderId    String?
+  createdAt  DateTime       @default(now())
+  members    FamilyMember[]
+
+  @@index([hostId])
+}
+
+model FamilyMember {
+  id          String      @id @default(cuid())
+  groupId     String
+  group       FamilyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId      String
+  name        String      @default("")
+  /// The fabric's styles for this member (own pieces, batch) and the one they chose.
+  batchId     String?
+  pieceId     String?
+  /// Members choose to show their look to the group, and to give the tailor their measurements.
+  showLook    Boolean     @default(true)
+  shareSizes  Boolean     @default(false)
+  size        String?
+  joinedAt    DateTime    @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+/// Look diary: what someone wore, when, where and with whom. Private to them.
+model WearEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  /// Kigali day, stored at noon UTC so it never shifts a day.
+  wornOn      DateTime
+  /// LOOK | MORNING | OWN | OWNED | OUTFIT
+  source      String
+  sourceId    String
+  title       String
+  /// [{ title, colourHex, category }]
+  pieces      Json
+  imagePath   String?
+  imagePublic Boolean  @default(false)
+  occasion    String?
+  withWhom    String?
+  eventId     String?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, source, sourceId, wornOn])
+  @@index([userId, wornOn])
 }

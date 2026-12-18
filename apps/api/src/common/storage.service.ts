@@ -1,6 +1,6 @@
 import { Global, Injectable, Module } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve } from "node:path";
 import { config } from "../config";
 
@@ -18,10 +18,18 @@ export class StorageService {
     return join(this.root, p);
   }
 
+  /** Written aside, then renamed: a download of the same path in progress never sees a half-written file. */
   async put(rel: string, data: Buffer) {
     const full = this.safe(rel);
     await mkdir(dirname(full), { recursive: true });
-    await writeFile(full, data);
+    const tmp = `${full}.${randomBytes(6).toString("hex")}.tmp`;
+    try {
+      await writeFile(tmp, data);
+      await rename(tmp, full);
+    } catch (e) {
+      await rm(tmp, { force: true });
+      throw e;
+    }
     return rel;
   }
 

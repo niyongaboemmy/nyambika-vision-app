@@ -39,8 +39,12 @@ CON-02 / AI-BM-05 block non-commercial licences in production.
 | Speech-to-text | openai/whisper-large-v3-turbo | MIT | default; Kinyarwanda WER unmeasured (target ≤ 12 %) |
 | LLM / STT server | vLLM | Apache-2.0 | serving software |
 | Model server | KServe | Apache-2.0 | serving software |
-| Photo VTON | in-house compositor (`apps/ai/app/providers`) | Nyambika source | placeholder |
+| Photo VTON | FASHN VTON v1.5 (`apps/vton-server`), DWPose | Apache-2.0 (weights and code; training data not disclosed in what we read) | packaged; not run on a GPU, needs a quality pass before shoppers see it |
+| Photo VTON (fallback) | in-house compositor (`apps/ai/app/providers`) | Nyambika source | current default |
 | Video base model | Wan2.1 (T2V/I2V) | Apache-2.0 | candidate base only; no try-on fine-tune exists, would need our own consented data + NLB |
+
+**Left out of FASHN VTON**: its bundled `fashn-human-parser` inherits NVIDIA's non-commercial SegFormer licence. We
+use the maskless flat-lay mode, which does not need it; the image build fails if it is present.
 
 **Rejected** (non-commercial or unclear): IDM-VTON, OOTDiffusion, CatVTON, StableVITON (CC BY-NC-SA 4.0); models
 trained on VITON-HD / DressCode (research-only datasets) even where the code is MIT; SMPL-X body model (non-commercial

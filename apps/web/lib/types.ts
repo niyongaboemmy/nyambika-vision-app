@@ -1,3 +1,4 @@
+import type { Audience } from "@nyambika/contracts/audience";
 export interface StudioVariant {
   id: string;
   colourName: string;
@@ -14,6 +15,7 @@ export interface StudioProduct {
   title: string;
   description: string;
   category: string;
+  audience: Audience;
   priceRwf: number;
   madeToOrder: boolean;
   leadTimeDays: number;
@@ -22,6 +24,7 @@ export interface StudioProduct {
   fabric: string;
   status: string;
   readiness: string;
+  tryOn: "PUBLIC" | "PRIVATE" | "OFF";
   readinessNotes: string[];
   qualityScore: number | null;
   payoutTarget: "PAGE" | "MAKER";

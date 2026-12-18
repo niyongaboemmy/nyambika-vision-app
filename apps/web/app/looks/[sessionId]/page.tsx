@@ -3,6 +3,7 @@
 import type { Intent } from "@nyambika/contracts";
 import { useParams, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import { Icon } from "@/components/icons";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "@/components/toast";
 import { withLookIndex } from "@/lib/nav";
@@ -157,22 +158,27 @@ function Stream() {
     };
   }, [data]);
 
+  const page = useCallback((dir: 1 | -1) => {
+    const el = container.current;
+    if (!el) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: (Math.round(el.scrollTop / el.clientHeight) + dir) * el.clientHeight, behavior: still ? "auto" : "smooth" });
+  }, []);
+
   // Keyboard paging: ↓/PageDown/j next look, ↑/PageUp/k previous (not while typing or in a sheet).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = container.current;
       const tgt = e.target as HTMLElement | null;
-      if (!el || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
       if (tgt?.closest("input,textarea,select,[contenteditable],[role=dialog]") || document.querySelector("[role=dialog]")) return;
       const dir = ["ArrowDown", "PageDown", "j"].includes(e.key) ? 1 : ["ArrowUp", "PageUp", "k"].includes(e.key) ? -1 : 0;
       if (!dir) return;
       e.preventDefault();
-      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      el.scrollTo({ top: (Math.round(el.scrollTop / el.clientHeight) + dir) * el.clientHeight, behavior: still ? "auto" : "smooth" });
+      page(dir);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [page]);
 
   // Pilot funnel: a look counts as viewed once it is on screen and rendered.
   const current = data?.looks[index];
@@ -193,7 +199,7 @@ function Stream() {
 
   const label = intentLabel(data, snap);
   return (
-    <div ref={container} className="theme-media no-scrollbar mx-auto h-dvh w-full max-w-[480px] snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-black" aria-label="Looks stream">
+    <div ref={container} className="theme-media no-scrollbar mx-auto h-dvh w-full max-w-[480px] md:max-w-[576px] lg:max-w-none snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-black" aria-label="Looks stream">
       {data.looks.map((look, i) => (
         <section key={look.id} className="relative h-dvh snap-start snap-always" aria-label={`Look ${i + 1} of ${data.looks.length}`}>
           <LookView
@@ -218,6 +224,16 @@ function Stream() {
           </LookView>
         </section>
       ))}
+      {/* Desktop paging: a mouse has no swipe. */}
+      {data.looks.length > 1 && (
+        <div className="fixed right-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
+          {([[-1, "Previous look", "-rotate-90"], [1, "Next look", "rotate-90"]] as const).map(([dir, name, turn]) => (
+            <button key={dir} type="button" aria-label={name} title={name} disabled={dir < 0 ? index === 0 : index >= data.looks.length - 1} onClick={() => page(dir)} className="press grid size-12 place-items-center rounded-full bg-white/15 text-white backdrop-blur-xl hover:bg-white/25 disabled:opacity-30">
+              <Icon name="chevron" className={`size-5 ${turn}`} />
+            </button>
+          ))}
+        </div>
+      )}
       <TwinNudge place="stream" index={index} />
       {/* Daily cap, kill switch, consent…: a calm card over the feed (centred while the current look can't render). */}
       {error != null && (

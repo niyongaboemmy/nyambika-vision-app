@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import "dotenv/config";
+import { audienceFor } from "@nyambika/contracts";
 import { MAKERS, MEN_CHART, PRODUCTS, WOMEN_CHART, describe, sizesFor } from "./seed-catalogue";
 import { seedPersonas } from "./seed-personas";
 import { seedTailor } from "./seed-tailor";
@@ -181,6 +182,7 @@ async function main() {
           title: p.title.en,
           description: copy.en,
           category: p.category,
+          audience: p.chart === "men" ? "MEN" : audienceFor(p.category, p.title.en),
           priceRwf: p.priceRwf,
           madeToOrder: p.madeToOrder,
           leadTimeDays: p.leadTimeDays,
@@ -204,8 +206,8 @@ async function main() {
       });
 
       // Real readiness pipeline for each colour photo, credits on every stored file.
-      let ready = true;
-      let guardNote: string | null = null;
+      let ready = !p.retake;
+      let guardNote: string | null = p.retake ? "Retake the photo on a plain background, without a mannequin or hanger, to offer try-on." : null;
       for (const [vi, v] of product.variants.entries()) {
         const asset = p.colours[vi].asset;
         const item = index[asset];

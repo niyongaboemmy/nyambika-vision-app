@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit }
 import { Queue, Worker, type Job } from "bullmq";
 import { ConsentService } from "../../common/consent.service";
 import { aiSpend, firstLook, generationDuration, generations, queueDepth } from "../../common/metrics";
+import { assertSuits, wearsOf } from "../../common/audience";
 import { config } from "../../config";
 import type { Generation } from "@prisma/client";
 import { AiClient } from "../../common/ai.client";
@@ -10,6 +11,7 @@ import { PrismaService } from "../../common/prisma.service";
 import { PushService } from "../../common/push/push.service";
 import { StorageService } from "../../common/storage.service";
 import { TwinService } from "../twin/twin.module";
+import { TryOnPolicy } from "../tryon/tryon.module";
 import { inferenceRegion } from "./inference-region";
 
 interface TryOnResult {
@@ -36,6 +38,9 @@ const QUEUE = "look-generation";
  * QUEUED → GENERATING → GUARDING → DELIVERED | WITHHELD | FAILED. Billing only on DELIVERED.
  * Jobs run on a BullMQ queue in Redis so several API instances can share the work and jobs survive restarts.
  */
+/** Bump when the same model starts to render differently, so looks made the old way are not served again. */
+const RENDER_REV = "fit7";
+
 @Injectable()
 export class GenerationService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger("Generation");
@@ -51,6 +56,7 @@ export class GenerationService implements OnModuleInit, OnModuleDestroy {
     private metering: MeteringService,
     private consent: ConsentService,
     private push: PushService,
+    private policy: TryOnPolicy,
   ) {}
 
   onModuleInit() {
@@ -96,19 +102,22 @@ export class GenerationService implements OnModuleInit, OnModuleDestroy {
 
   /** Return a cached generation or queue a new one. Re-views are free (cache key includes twin version). */
   async ensure(userId: string, variantId: string, tier: "PREVIEW" | "HD" = "PREVIEW", persona = 2, morph?: MorphRender): Promise<Generation> {
+    const { product } = await this.prisma.variant.findUniqueOrThrow({ where: { id: variantId }, select: { product: { select: { audience: true, tryOn: true } } } });
+    assertSuits(product.audience, await wearsOf(this.prisma, userId));
     const twin = await this.twins.current(userId);
     if (twin && !(await this.consent.has(userId, "TRYON_GENERATION"))) {
       throw new ForbiddenException({ message: "You paused looks on your twin. Turn them back on in the Trust centre.", code: "CONSENT_WITHDRAWN", purpose: "TRYON_GENERATION" });
     }
     const twinKey = twin ? `${twin.id}:v${twin.version}` : `persona-${persona}:v${this.twins.personaVersion()}`;
     const model = await this.model(tier);
-    const cacheKey = `${twinKey}|${variantId}|${model.id}${morph ? `|morph:${morph.key}` : ""}`;
+    const cacheKey = `${twinKey}|${variantId}|${model.id}|${RENDER_REV}${morph ? `|morph:${morph.key}` : ""}`;
     const existing = await this.prisma.generation.findUnique({ where: { cacheKey } });
     if (existing && existing.status !== "FAILED") return existing;
     if (existing) await this.prisma.generation.delete({ where: { id: existing.id } });
 
     await this.metering.assertBudgetOpen();
     await this.metering.assertDailyCap(userId);
+    const pass = await this.policy.admit(userId, product.tryOn, tier);
     let gen: Generation;
     try {
       gen = await this.prisma.generation.create({
@@ -121,6 +130,10 @@ export class GenerationService implements OnModuleInit, OnModuleDestroy {
       const winner = await this.prisma.generation.findUnique({ where: { cacheKey } });
       if (!winner) throw e;
       return winner;
+    }
+    if (pass && !(await this.policy.spend(pass, gen.id))) {
+      await this.prisma.generation.delete({ where: { id: gen.id } }); // two try-ons at once, one pass: ask again
+      return this.ensure(userId, variantId, tier, persona, morph);
     }
     // jobId = generation id: enqueueing the same generation twice is a no-op.
     await this.queue.add("render", { id: gen.id, persona, morph }, { jobId: gen.id, attempts: 1, removeOnComplete: 1000, removeOnFail: 5000 });
@@ -155,6 +168,7 @@ export class GenerationService implements OnModuleInit, OnModuleDestroy {
         await this.prisma.generation.update({ where: { id }, data: { status: "WITHHELD", guard: r.guard, latencyMs: Date.now() - started } });
         generations.inc({ status: "WITHHELD", model: gen.modelVersion });
         generationDuration.observe({ tier: gen.tier, status: "WITHHELD" }, (Date.now() - gen.createdAt.getTime()) / 1000);
+        await this.policy.giveBack(id);
         await this.prisma.moderationItem.create({
           data: { kind: "GUARD_WITHHELD", refId: id, pageId: gen.variant.product.pageId, reason: r.guard.reasons.join("; ") || "Guard failed" },
         });
@@ -189,6 +203,7 @@ export class GenerationService implements OnModuleInit, OnModuleDestroy {
       }
     } catch (e) {
       await this.prisma.generation.update({ where: { id }, data: { status: "FAILED", guard: { error: (e as Error).message } } });
+      await this.policy.giveBack(id);
       generations.inc({ status: "FAILED", model: gen.modelVersion });
       throw e;
     }

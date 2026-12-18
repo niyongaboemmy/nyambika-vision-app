@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Logger, Module, NotFoundException, OnModuleDestroy, OnModuleInit, Param, Post } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import { suitsShopper } from "@nyambika/contracts";
 import { z } from "zod";
 import { AiClient } from "../../common/ai.client";
 import { AuthUser, CurrentUser } from "../../common/auth";
@@ -7,6 +8,7 @@ import { ConsentService } from "../../common/consent.service";
 import { MessagingService } from "../../common/messaging.service";
 import { MeteringService } from "../../common/metering.service";
 import { aiSpend, generations } from "../../common/metrics";
+import { audiencesFor, wearsOf } from "../../common/audience";
 import { PrismaService } from "../../common/prisma.service";
 import { PushService } from "../../common/push/push.service";
 import { StorageService } from "../../common/storage.service";
@@ -95,6 +97,7 @@ export class WardrobeService implements OnModuleInit, OnModuleDestroy {
           pageId: i.order.pageId,
           title: i.title,
           category: v.product.category,
+          audience: v.product.audience,
           slot: slotOf(v.product.category),
           colourName: v.colourName,
           colourHex: v.colourHex,
@@ -164,9 +167,9 @@ export class WardrobeService implements OnModuleInit, OnModuleDestroy {
       .map((r) => ({ id: r.id, input: r.input, occasion: r.intent.occasion!, date: r.intent.date ?? null, budgetMax: r.intent.budgetMax ?? null }));
   }
 
-  private async catalogue(): Promise<Piece[]> {
+  private async catalogue(userId: string): Promise<Piece[]> {
     const products = await this.prisma.product.findMany({
-      where: { status: "PUBLISHED", readiness: "READY", page: { status: "PUBLISHED" } },
+      where: { status: "PUBLISHED", readiness: "READY", tryOn: { not: "OFF" }, page: { status: "PUBLISHED" }, audience: { in: audiencesFor(await wearsOf(this.prisma, userId)) } },
       include: { variants: { where: { cutoutPath: { not: null } } } },
     });
     return products.flatMap((p) =>
@@ -187,8 +190,10 @@ export class WardrobeService implements OnModuleInit, OnModuleDestroy {
     }
     await this.metering.assertBudgetOpen();
     await this.metering.assertDailyCap(userId);
-    const owned: Piece[] = (await this.owned(userId)).map((o) => ({ ...o, owned: true }));
-    const outfits = suggestOutfits({ owned, catalogue: await this.catalogue(), occasion: req.occasion, budgetMax: req.budgetMax ?? null });
+    // A gift they bought may be cut for someone else: it stays in the wardrobe but not on their twin.
+    const wears = await wearsOf(this.prisma, userId);
+    const owned: Piece[] = (await this.owned(userId)).filter((o) => suitsShopper(o.audience, wears)).map((o) => ({ ...o, owned: true }));
+    const outfits = suggestOutfits({ owned, catalogue: await this.catalogue(userId), occasion: req.occasion, budgetMax: req.budgetMax ?? null });
     if (!outfits.length) throw new BadRequestException("We couldn't build an outfit for that yet. Try another occasion or a bigger budget.");
     const event = await this.prisma.wardrobeEvent.create({
       data: { userId, title: req.title || cap(req.occasion), occasion: req.occasion, date, budgetMax: req.budgetMax ?? null, intentSessionId: req.intentSessionId },

@@ -157,7 +157,7 @@ export default function RegionsAdmin() {
                 {data.claims.map((c) => (
                   <li key={c.productId} className="flex items-center gap-3 py-2.5">
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{c.title} · {c.page}</span><span className="block truncate text-xs text-cocoa-2">{c.madeIn}{c.impactStory ? ` · “${c.impactStory}”` : ""}</span></span>
-                    <Link href={`/p/${c.productId}`} className="st-press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-2xl px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">Review <Icon name="chevron" className="size-4" /></Link>
+                    <Link href={`/p/${c.productId}`} className="st-press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-bold text-violet-ink hover:bg-paper-2">Review <Icon name="chevron" className="size-4" /></Link>
                   </li>
                 ))}
               </ul>

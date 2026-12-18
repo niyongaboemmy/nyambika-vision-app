@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { useBack } from "@/lib/use-nav";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -9,6 +10,7 @@ import { recallFriendly } from "@/lib/api-errors";
 import { Icon } from "@/components/icons";
 import { useSheetDrag } from "@/lib/sheet-drag";
 import { BackLink } from "./back-link";
+import { SCREEN_BASE, SCREEN_WIDTH } from "./kit-static";
 
 // The limit card only renders after a failed call, so it loads on demand (keeps core routes' first-load JS down).
 const LimitState = dynamic(() => import("./limit-state").then((m) => m.LimitState), { ssr: false });
@@ -19,10 +21,14 @@ const LimitState = dynamic(() => import("./limit-state").then((m) => m.LimitStat
 // Theme-aware primitives shared with the studio live in kit.tsx; re-exported here for convenience.
 export { Fact, InfoTip, LearnMore, ShopperSkeleton, Skel, ThemeToggle, toast } from "@/components/kit";
 
-/** Mobile-first frame: full-bleed on phones, a centred phone-width column on larger screens. */
-export function Screen({ children, className = "", aurora = true }: { children: ReactNode; className?: string; aurora?: boolean }) {
+/**
+ * Responsive frame: full-bleed on phones, a roomier column on tablets, and an open page under the site nav on desktop
+ * (lg+), where the aurora fills the window and each screen lays its content out on a grid. Pages share the
+ * site nav's 1280px measure, so titles line up with the logo; `width="narrow"` is for one-column flows (camera, pilots).
+ */
+export function Screen({ children, className = "", aurora = true, width = "page" }: { children: ReactNode; className?: string; aurora?: boolean; width?: keyof typeof SCREEN_WIDTH }) {
   return (
-    <div className={`relative mx-auto min-h-dvh w-full max-w-[480px] overflow-hidden sm:shadow-e3 ${aurora ? "aurora" : "bg-ink"} ${className}`}>
+    <div className={`${SCREEN_BASE} ${SCREEN_WIDTH[width]} ${aurora ? "aurora sm:[background:none]!" : "bg-ink lg:bg-transparent"} ${className}`}>
       {children}
     </div>
   );
@@ -49,24 +55,23 @@ export function TopBar({ title, back, right, large = false, onBack }: { title?: 
   }, [large]);
   return (
     <>
-      <div className={`z-20 flex min-h-14 items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 ${large ? `sticky top-0 transition-[background-color,box-shadow] duration-200 ${collapsed ? "material hairline-b" : ""}` : "relative"}`}>
+      <div className={`z-20 flex min-h-14 items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 lg:relative lg:min-h-0 lg:px-0 lg:pb-5 lg:pt-8 ${large ? `sticky top-0 transition-[background-color,box-shadow] duration-200 ${collapsed ? "material hairline-b lg:bg-transparent! lg:shadow-none! lg:backdrop-filter-none!" : ""}` : "relative"}`}>
         {back ? (
           <BackLink href={typeof back === "string" ? back : "/"} onBack={onBack ?? goBack} className={ctl} />
         ) : (
-          <Link href="/" className="flex items-center gap-2" aria-label="Nyambika home">
-            <span className="orb size-7 rounded-full shadow-[0_0_18px_rgba(242,184,75,.5)]" />
-            <span className="font-brand text-lg font-black tracking-tight">Nyambika</span>
+          <Link href="/" className="flex items-center gap-2 lg:hidden" aria-label="Nyambika home">
+            <Logo />
           </Link>
         )}
         {title && (
-          <div aria-hidden={large && !collapsed ? true : undefined} className={`min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-txt transition-opacity duration-200 ${collapsed ? "opacity-100" : "opacity-0"}`}>
+          <div aria-hidden={large && !collapsed ? true : undefined} className={`min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-txt transition-opacity duration-200 lg:text-left lg:font-display lg:text-[32px] lg:font-bold lg:leading-[1.2] lg:tracking-[-0.02em] lg:opacity-100 ${collapsed ? "opacity-100" : "opacity-0"}`}>
             {title}
           </div>
         )}
         <div className="flex min-w-10 shrink-0 justify-end gap-2">{right}</div>
       </div>
       {large && title && (
-        <h1 ref={big} className="px-4 pb-2 pt-1 font-display text-[34px] font-bold leading-[1.1] tracking-[-0.02em] text-txt">
+        <h1 ref={big} className="px-4 pb-2 pt-1 font-display text-[34px] lg:sr-only font-bold leading-[1.1] tracking-[-0.02em] text-txt">
           {title}
         </h1>
       )}
@@ -99,7 +104,7 @@ export function Spinner({ className = "" }: { className?: string }) {
 }
 
 /**
- * iOS bottom sheet, portalled to <body> so ancestors with transforms/backdrop-filter can't trap or overlap it.
+ * iOS bottom sheet on phones and tablets, a centred dialog on desktop; portalled to <body> so ancestors with transforms/backdrop-filter can't trap or overlap it.
  * Anatomy: grabber · optional title row with close (sticky, drag handle) · scrollable body · safe-area padding.
  * Drag the handle down to dismiss; `detent="medium"` opens at about half height and expands on a drag up.
  * Escape closes, focus moves in and returns, the page behind doesn't scroll.
@@ -129,15 +134,15 @@ export function Sheet({ open, onClose, children, title, detent = "large" }: { op
   }, [open, panel]);
   if (!open || !mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:p-6" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}>
       <button aria-label="Close" tabIndex={-1} className="absolute inset-0 animate-fade bg-black/50" onClick={onClose} />
       <div
         ref={panel}
         tabIndex={-1}
-        className={`relative w-full max-w-[480px] animate-rise overflow-y-auto overscroll-contain rounded-t-[28px] bg-[var(--sheet-bg)] px-5 pb-[max(env(safe-area-inset-bottom),20px)] text-txt shadow-e3 outline-none transition-[max-height] duration-300 ${expanded ? "max-h-[92dvh]" : "max-h-[56dvh]"}`}
+        className={`relative w-full max-w-[480px] animate-rise overflow-y-auto md:max-w-[560px] overscroll-contain rounded-t-[28px] bg-[var(--sheet-bg)] lg:max-h-[86dvh] lg:rounded-[28px] px-5 pb-[max(env(safe-area-inset-bottom),20px)] text-txt shadow-e3 outline-none! transition-[max-height] duration-300 ${expanded ? "max-h-[92dvh]" : "max-h-[56dvh]"}`}
       >
-        <div {...handle} className="sticky top-0 z-10 -mx-5 mb-2 cursor-grab bg-[var(--sheet-bg)] px-5 pt-2 active:cursor-grabbing">
-          <div aria-hidden className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-txt/25" />
+        <div {...handle} className="sticky top-0 z-10 -mx-5 mb-2 cursor-grab bg-[var(--sheet-bg)] px-5 pt-2 active:cursor-grabbing lg:cursor-default lg:pt-5">
+          <div aria-hidden className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-txt/25 lg:hidden" />
           {title && (
             <div className="flex items-center justify-between gap-3 pb-2">
               <h2 id={titleId} className="min-w-0 truncate font-display text-[20px] font-bold tracking-[-0.01em]">{title}</h2>
@@ -188,8 +193,8 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
 /** Designed empty state for shopper screens: icon tile, short title, one line, one action. */
 export function EmptyState({ icon, title, children, action }: { icon: Parameters<typeof Icon>[0]["name"]; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="glass flex flex-col items-center gap-2.5 rounded-[28px] px-6 py-9 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-gold/15 text-gold"><Icon name={icon} className="size-6" /></span>
+    <div className="col-span-full flex flex-col items-center gap-2.5 px-6 py-14 text-center lg:py-24">
+      <span className="mb-1 grid size-20 place-items-center rounded-full bg-fill"><Icon name={icon} className="size-8 text-fg-muted" /></span>
       <p className="text-balance font-display text-lg font-black">{title}</p>
       {children && <div className="max-w-[30ch] text-pretty text-sm leading-relaxed text-mut">{children}</div>}
       {action && <div className="mt-1.5">{action}</div>}

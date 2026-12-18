@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { ProductInput, VariantInput } from "@nyambika/contracts";
+import { audienceFor, ProductInput, VariantInput } from "@nyambika/contracts";
 import type { Role } from "@prisma/client";
 import { z } from "zod";
 import { AiClient } from "../../common/ai.client";
@@ -161,6 +161,7 @@ export class CatalogueController {
     const product = await this.prisma.product.create({
       data: {
         ...input,
+        audience: input.audience ?? audienceFor(input.category, input.title),
         pageId,
         submittedById: user.id,
         variants: { create: variants },
@@ -186,6 +187,12 @@ export class CatalogueController {
       // FR-COOP-05/10: payout destination changes are always audit-logged.
       await this.access.requirePage(user.id, existing.pageId, ["COOP_ADMIN", "PAGE_OWNER"]);
       await this.access.audit(user.id, "product.payout_target", { productId: id, from: existing.payoutTarget, to: input.payoutTarget }, existing.pageId);
+    }
+    if (input.tryOn && input.tryOn !== existing.tryOn) {
+      await this.access.requirePage(user.id, existing.pageId, MANAGE);
+      // Links already made stop for good: opening it again later must not publish old pictures of shoppers.
+      if (input.tryOn !== "PUBLIC") await this.prisma.lookShare.deleteMany({ where: { productId: id } });
+      await this.access.audit(user.id, "product.try_on", { productId: id, from: existing.tryOn, to: input.tryOn }, existing.pageId);
     }
     const p = await this.prisma.product.update({
       where: { id },

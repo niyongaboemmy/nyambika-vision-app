@@ -6,7 +6,7 @@ Capacitor 8.5.3 app (`rw.nyambika.app`) for iOS and Android around the deployed 
 |---|---|
 | Config (server URL, offline page, splash, status bar, push) | `capacitor.config.ts` |
 | Offline fallback (RW/EN/FR, bundled) | `www/offline.html` (+ `www/config.js` from `scripts/prepare-www.mjs`) |
-| Icons + splash from `docs/nyambika_icon.png` | `scripts/icons.mjs` |
+| Icons + splash from `docs/design/logo/final/mark-cream.svg` | `scripts/icons.mjs` |
 | iOS Info.plist keys, permission strings RW/EN/FR, entitlements | `scripts/ios-plist.py` → `ios/App/App/{Info.plist,*.lproj/InfoPlist.strings,App.entitlements}` |
 | Xcode targets (plugin files, widget extension, embed phase) | `scripts/ios-targets.rb` (xcodeproj gem, idempotent) |
 | iOS Live Activity plugin + bridge VC | `ios/App/App/NyambikaLiveActivityPlugin.swift`, `NyambikaBridgeViewController.swift`, `AppDelegate.swift` (APNs token + silent widget refresh) |

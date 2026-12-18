@@ -1,3 +1,5 @@
+import type { Audience } from "@nyambika/contracts/audience";
+
 export interface MakerProductVariant {
   id: string;
   colourName: string;
@@ -5,12 +7,16 @@ export interface MakerProductVariant {
   sizes: string[];
   inStock: boolean;
   image: string | null;
+  cutout?: string | null;
+  /** This colour on the demo model (AI-generated person). */
+  demo?: string | null;
 }
 
 export interface MakerProduct {
   id: string;
   title: string;
   category: string;
+  audience: Audience;
   priceRwf: number;
   madeToOrder: boolean;
   leadTimeDays: number;

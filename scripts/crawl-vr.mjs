@@ -35,18 +35,8 @@ await context.addInitScript(mockXr);
 // ── Shopper: Maker Space showroom-first hero (the 3D shelf was merged into it) ─────────────────────────────
 const phone = `07887${String(Date.now()).slice(-5)}`;
 await signIn(page, phone);
-await page.goto(`${BASE}/m/umurage-wear`);
-const heroRoom = page.getByRole("region", { name: /showroom$/ });
-// The live room preview (same engine, preview mode) fades in over the composed poster once seen.
-await page.waitForFunction(() => document.querySelector("section canvas")?.classList.contains("opacity-100"), null, { timeout: 45000 });
-await page.waitForTimeout(800);
-await shot("maker-space-showroom-hero");
-assert(await heroRoom.getByRole("link", { name: "View in VR" }).isVisible(), "View in VR offered beside Enter showroom (mocked immersive-vr)");
-assert(await page.getByRole("region", { name: /Fashion show:/ }).isVisible(), "upcoming show row under the identity block");
-
-// ── Showroom: inline 3D fallback ──────────────────────────────────────────────────────────────────────────
-await heroRoom.getByRole("link", { name: "Enter showroom" }).click();
-await page.waitForURL(/\/showroom/);
+// The shop page and its showroom are photographs now (crawl-shopper.mjs); the 3D room has its own address.
+await page.goto(`${BASE}/m/umurage-wear/showroom/vr`);
 await page.locator("canvas").waitFor();
 await page.getByText(/Bringing in pieces/).waitFor({ timeout: 10000 }).catch(() => undefined);
 await page.waitForFunction(() => !document.body.innerText.includes("Bringing in pieces"), null, { timeout: 60000 });

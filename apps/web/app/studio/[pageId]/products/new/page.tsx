@@ -7,7 +7,8 @@ import { useState } from "react";
 import { AiWrite } from "@/components/ai-write";
 import { Field, Icon, Input, Note, SButton, Select, Steps, Switch, Textarea, TogglePills } from "@/components/studio";
 import { Stepper } from "@/components/ios";
-import { EDITOR_STEPS, EditorSection, ProductPreview } from "@/components/studio-product";
+import { type Audience, audienceFor } from "@nyambika/contracts/audience";
+import { AudiencePills, EDITOR_STEPS, EditorSection, ProductPreview } from "@/components/studio-product";
 import { api } from "@/lib/api";
 import { CATEGORIES, type Maker, OCCASIONS, STYLES } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
@@ -30,6 +31,7 @@ export default function NewProduct() {
     title: "",
     description: "",
     category: "dress",
+    audience: null as Audience | null, // null: follows the category until the maker picks
     priceRwf: "",
     madeToOrder: page.memberType === "TAILOR",
     leadTimeDays: page.memberType === "TAILOR" ? 4 : 1,
@@ -47,6 +49,8 @@ export default function NewProduct() {
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const step = f.title && f.priceRwf ? 1 : 0;
 
+  const audience = f.audience ?? audienceFor(f.category, f.title);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -56,6 +60,7 @@ export default function NewProduct() {
         method: "POST",
         json: {
           ...f,
+          audience,
           priceRwf: Number(f.priceRwf),
           leadTimeDays: Number(f.leadTimeDays),
           occasions,
@@ -120,6 +125,7 @@ export default function NewProduct() {
               </Field>
               <Field label="Price (RWF)"><Input required inputMode="numeric" value={f.priceRwf} onChange={(e) => setF({ ...f, priceRwf: e.target.value.replace(/\D/g, "") })} placeholder="35000" /></Field>
             </div>
+            <AudiencePills value={audience} onChange={(v) => setF({ ...f, audience: v })} />
             <Field label="Description"><Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Fabric, fit, how to wear it…" /></Field>
             <AiWrite<{ title: string; description: string }>
               pageId={page.id}

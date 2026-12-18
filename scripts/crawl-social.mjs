@@ -26,11 +26,13 @@ const phone = `07886${String(Date.now()).slice(-5)}`;
 await signIn(page, phone);
 await page.goto(`${BASE}/mirror`);
 await page.getByRole("switch").check({ force: true });
+await page.getByRole("radio", { name: "Woman" }).click(); // gender
+await page.getByRole("button", { name: /Use my photo/ }).click();
 await page.getByText(/synthetic demo persona/i).click();
 await page.getByRole("button", { name: "Persona 3" }).click();
 await page.getByText(/your twin is ready/i).waitFor({ timeout: 20000 });
 
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.locator("footer button[title]").click();
 await page.getByRole("textbox").fill("Kitenge shirt for the office");
 await page.keyboard.press("Enter");
@@ -210,7 +212,7 @@ const reminder = notes.find((n) => n.template === "wardrobe_event_reminder" && n
 assert(reminder, `reminder in the WhatsApp outbox: “${reminder?.body}”`);
 
 // Ambient card on the Muse + menu entry
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await page.getByText(/your outfit is ready/i).waitFor({ timeout: 10000 });
 await page.waitForTimeout(500);
 await shot("muse-ambient-card");

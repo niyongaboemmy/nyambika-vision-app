@@ -5,6 +5,7 @@ import { countryOfPhone, EXPERIMENTS, Intent, IntentRequest, isRegion, LOOK_GUAR
 import { z } from "zod";
 import { AiClient } from "../../common/ai.client";
 import { AuthUser, CurrentUser, Public } from "../../common/auth";
+import { audiencesFor, wearsOf } from "../../common/audience";
 import { PrismaService } from "../../common/prisma.service";
 import { parse } from "../../common/zod";
 import { LooksModule, LooksService } from "../looks/looks.module";
@@ -50,8 +51,9 @@ export class IntentService {
     const cohort = await this.pilot.rankablePageIds(); // pilot.allowlist: rank cohort pages only
     const visible = userId ? await this.visiblePageIds(userId) : null;
     const allowed = cohort && visible ? [...cohort].filter((id) => visible.has(id)) : cohort ? [...cohort] : visible ? [...visible] : null;
+    const audience = { in: audiencesFor(userId ? await wearsOf(this.prisma, userId) : null) };
     const products = await this.prisma.product.findMany({
-      where: { status: "PUBLISHED", readiness: "READY", page: { status: "PUBLISHED" }, ...(allowed ? { pageId: { in: allowed } } : {}) },
+      where: { audience, status: "PUBLISHED", readiness: "READY", tryOn: { not: "OFF" }, page: { status: "PUBLISHED" }, ...(allowed ? { pageId: { in: allowed } } : {}) },
       include: { page: true, variants: { where: { cutoutPath: { not: null } } } },
     });
     return products.map((p) => ({
@@ -166,11 +168,13 @@ export class IntentController {
          JOIN "Product" p ON p.id = v."productId"
          JOIN "Page" pg ON pg.id = p."pageId"
         WHERE v.embedding IS NOT NULL AND v."cutoutPath" IS NOT NULL
-          AND p.status = 'PUBLISHED' AND p.readiness = 'READY' AND pg.status = 'PUBLISHED'
+          AND p.status = 'PUBLISHED' AND p.readiness = 'READY' AND p."tryOn" <> 'OFF' AND pg.status = 'PUBLISHED'
           AND (v.stock > 0 OR p."madeToOrder")
+          AND p.audience::text = ANY($2)
         ORDER BY v.embedding <=> $1::vector
         LIMIT 40`,
       `[${embedding.join(",")}]`,
+      audiencesFor(await wearsOf(this.prisma, user.id)),
     );
     const best = new Map<string, (typeof rows)[number]>();
     const cohort = await this.pilot.rankablePageIds();
@@ -215,5 +219,5 @@ export class IntentController {
   }
 }
 
-@Module({ imports: [LooksModule], controllers: [IntentController], providers: [IntentService] })
+@Module({ imports: [LooksModule], controllers: [IntentController], providers: [IntentService], exports: [IntentService] })
 export class IntentModule {}

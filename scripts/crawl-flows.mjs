@@ -69,7 +69,7 @@ ok((await page.getByRole("button", { name: /following/i }).count()) > 0, "Follow
   const p = await anon.newPage();
   p.on("pageerror", (e) => issues.push(`pageerror(anon): ${e.message}`));
   p.on("response", (r) => r.status() >= 500 && issues.push(`HTTP ${r.status()} ${r.url()}`));
-  await p.goto(`${BASE}/m/${HANDLE}/showroom`);
+  await p.goto(`${BASE}/m/${HANDLE}/showroom/vr`);
   const strip = p.getByRole("navigation", { name: "Pieces in this room" });
   await strip.waitFor({ timeout: 30000 });
   // The 3D room streams its pieces in first (crawl-vr does the same wait).
@@ -106,7 +106,7 @@ ok((await page.getByRole("button", { name: /following/i }).count()) > 0, "Follow
 await signIn(page, fresh("07886"));
 const { sessionId } = await api(page, "/intent", { text: "a kitenge dress for a wedding under 60000", source: "text", locale: "en" });
 ok(Boolean(sessionId), `Muse session ${sessionId}`);
-await page.goto(`${BASE}/`);
+await page.goto(`${BASE}/muse`);
 await page.goto(`${BASE}/looks/${sessionId}`); // in-app history: Muse → Looks
 await page.locator('[aria-label="Looks stream"]').waitFor();
 await page.locator("section").first().waitFor();
@@ -136,6 +136,8 @@ await page.waitForURL(/\/mirror/, { timeout: 15000 });
 ok(new URL(page.url()).searchParams.get("next")?.includes(`i=3`) ?? false, `twin detour carries next with the look index (${here()})`);
 await page.getByRole("switch").check({ force: true });
 await page.getByText(/demo|synthetic/i).first().click();
+await page.getByRole("radio", { name: "Woman" }).click(); // gender
+await page.getByRole("button", { name: /Use my photo/ }).click();
 await page.getByRole("button", { name: "Persona 2" }).click();
 await page.getByRole("button", { name: /back to your looks/i }).waitFor({ timeout: 30000 });
 await shot("twin-ready-return-countdown");

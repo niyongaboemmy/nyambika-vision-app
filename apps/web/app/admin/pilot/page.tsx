@@ -131,8 +131,8 @@ function Dashboard({ s, reload }: { s: Summary; reload: () => Promise<void> }) {
             {s.recommendation.reasons.slice(0, 4).map((r) => <li key={r} className="flex gap-2"><span aria-hidden>·</span>{r}</li>)}
           </ul>
           <div className="relative mt-4 flex flex-wrap gap-2">
-            <a href="/api/admin/pilot/gate3?format=md" download className="st-press st-cta inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-bold text-white"><Icon name="download" className="size-4" /> Gate 3 report (.md)</a>
-            <a href="/api/admin/pilot/gate3?format=json" download className="st-press inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> JSON</a>
+            <a href="/api/admin/pilot/gate3?format=md" download className="st-press st-cta inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-white"><Icon name="download" className="size-4" /> Gate 3 report (.md)</a>
+            <a href="/api/admin/pilot/gate3?format=json" download className="st-press inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> JSON</a>
           </div>
         </section>
         <Kpi label="Pilot day" value={`${dayOf} / 26`} hint={`${new Date(s.cohort.start).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} → ${new Date(s.cohort.end).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`} />
@@ -182,7 +182,7 @@ function KpiCard({ k }: { k: KpiRow }) {
       {k.actual !== null &&
         (k.direction === "min" ? (
           <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={`${k.label} against target`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={k.actual}>
-            <div className={`h-full rounded-full ${k.rag === "green" ? "bg-gradient-to-r from-emerald-500 to-emerald-600" : "bg-gradient-to-r from-terra to-violet"}`} style={{ width: `${Math.max(2, Math.min(1, k.actual / max) * 100)}%` }} />
+            <div className={`h-full rounded-full ${k.rag === "green" ? "bg-gradient-to-r from-emerald-500 to-emerald-600" : "bg-gradient-to-r from-terra to-gold"}`} style={{ width: `${Math.max(2, Math.min(1, k.actual / max) * 100)}%` }} />
           </div>
         ) : (
           <Meter value={k.direction === "zero" ? (k.actual > 0 ? 1 : 0) : k.actual} max={max} label={`${k.label} against target`} />
@@ -348,7 +348,7 @@ function ExperimentCard({ e, reload }: { e: Experiment; reload: () => Promise<vo
                 <span className="shrink-0 tabular-nums text-cocoa"><b>{pct(rate)}</b> <span className="text-xs text-cocoa-2">n={a.n} · {a.generationsPerUser.toFixed(1)}/user</span></span>
               </div>
               <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-paper-2" aria-hidden>
-                <div className={`h-full rounded-full ${i === 0 ? "bg-cocoa-3" : "bg-gradient-to-r from-terra to-violet"}`} style={{ width: `${Math.max(2, (rate / maxRate) * 100)}%` }} />
+                <div className={`h-full rounded-full ${i === 0 ? "bg-cocoa-3" : "bg-gradient-to-r from-terra to-gold"}`} style={{ width: `${Math.max(2, (rate / maxRate) * 100)}%` }} />
               </div>
             </li>
           );
@@ -458,7 +458,7 @@ function Hypercare({ h, reload }: { h: Summary["hypercare"]; reload: () => Promi
             <option value="OTHER">Other</option>
           </Select>
           <label className="sr-only" htmlFor="inc-sum">What happened</label>
-          <input id="inc-sum" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened, impact, mitigation" className="min-h-11 flex-1 rounded-2xl bg-white px-3 text-sm text-cocoa outline-none focus-visible:ring-2 focus-visible:ring-terra" />
+          <input id="inc-sum" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened, impact, mitigation" className="min-h-11 flex-1 rounded-2xl bg-white px-3 text-sm text-cocoa" />
           <SButton variant="dark" disabled={summary.trim().length < 4}>Log incident</SButton>
         </form>
         <Note ok={msg} />

@@ -10,7 +10,7 @@ pool (`apps/ai/app/fake_pool.py`).
 |---|---|---|---|
 | `llm` (insights / listing phrasing) | vLLM | OpenAI `/v1/chat/completions` | Mistral-7B-Instruct-v0.3 (Apache-2.0) |
 | `stt` (Muse voice) | vLLM | OpenAI `/v1/audio/transcriptions` | whisper-large-v3-turbo (MIT) |
-| `tryon` | KServe v2 `vton` | `/v2/models/vton/infer` | in-house compositor until a licensed VTON passes the NLB |
+| `tryon` | KServe v2 `vton` ([apps/vton-server](../../apps/vton-server/README.md)) | `/v2/models/vton/infer` | FASHN VTON v1.5 (Apache-2.0), not yet run on a GPU |
 | `video` | KServe v2 `video-vton` | `/v2/models/video-vton/infer` | slot, disabled (needs licensed weights + NLB video pass) |
 | `avatar` | KServe v2 `avatar` | `/v2/models/avatar/infer` | slot, disabled (SMPL-X needs a commercial licence) |
 

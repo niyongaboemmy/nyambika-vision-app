@@ -50,10 +50,11 @@ function CustomOrder() {
   return (
     <Screen>
       <TopBar back="/custom" title={o.code} />
-      <NextReturn className="px-4 pb-3" />
-      <main className="space-y-4 px-4 pb-12">
+      <NextReturn className="px-4 pb-3 lg:px-0" />
+      <main className="space-y-4 px-4 pb-12 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0 lg:pb-16">
+        <div className="space-y-4">
         {fresh && o.status === "REQUESTED" && (
-          <section className="flex animate-rise flex-col items-center gap-1.5 rounded-3xl bg-gradient-to-br from-violet/30 to-terra/25 p-5 text-center">
+          <section className="flex animate-rise flex-col items-center gap-1.5 rounded-3xl bg-gradient-to-br from-gold/20 to-terra/20 p-5 text-center">
             <span className="spring-pop grid size-14 place-items-center rounded-2xl bg-white/15" aria-hidden><Icon name="needle" className="size-7" /></span>
             <p className="font-display text-2xl font-black">Sent to {o.page.name}</p>
             <p className="text-sm text-txt/85">Price, deposit and date soon · on WhatsApp</p>
@@ -63,12 +64,12 @@ function CustomOrder() {
         <section className="relative overflow-hidden rounded-3xl bg-ink-3">
           <div className="flex gap-3 p-3">
             {o.image || o.productImage ? (
-              <img src={o.image ?? o.productImage!} alt={o.image ? `${o.title}, AI preview` : o.title} className="h-36 w-28 shrink-0 rounded-2xl bg-black/40 object-cover" />
+              <img src={o.image ?? o.productImage!} alt={o.image ? `${o.title}, AI preview` : o.title} className="h-36 w-28 shrink-0 rounded-2xl bg-black/40 object-cover lg:h-56 lg:w-44" />
             ) : (
               <div className="grid h-36 w-28 place-items-center rounded-2xl bg-white/10 text-mut" aria-hidden><Icon name="scissors" className="size-8" /></div>
             )}
             <div className="min-w-0 flex-1 py-1">
-              <p className="font-display text-xl font-black leading-tight">{o.title}</p>
+              <p className="font-display text-xl font-black leading-tight lg:text-2xl">{o.title}</p>
               <Link href={`/m/${o.page.handle}`} className="text-sm text-gold">{o.page.name} →</Link>
               <div className="mt-2 flex flex-wrap gap-1">
                 {specChips(o.spec, o.colour?.name).map((c) => <span key={c} className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold">{c}</span>)}
@@ -122,7 +123,7 @@ function CustomOrder() {
         )}
 
         {o.status === "READY" && o.quote && o.quote.balanceRwf > 0 && (
-          <section className="animate-rise rounded-3xl bg-gradient-to-br from-mint/25 to-violet/20 p-4">
+          <section className="animate-rise rounded-3xl bg-gradient-to-br from-mint/25 to-mint/10 p-4">
             <p className="flex items-center gap-2 font-display text-xl font-black"><Icon name="sparkle" className="size-5 text-gold" /> Your piece is ready</p>
             <p className="text-sm text-txt/85">Pay the balance · collect{o.page.sector ? ` in ${o.page.sector}` : ""}</p>
             <Wallets wallet={wallet} setWallet={setWallet} />
@@ -152,7 +153,9 @@ function CustomOrder() {
         )}
 
         <ErrorNote error={err} />
+        </div>
 
+        <div className="space-y-4">
         <section className="glass rounded-3xl p-4">
           <p className="mb-3 text-sm font-semibold">Updates</p>
           <ol className="space-y-3 border-l border-white/15 pl-4">
@@ -167,7 +170,8 @@ function CustomOrder() {
           </ol>
         </section>
 
-        <a href={`https://wa.me/${o.page.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Muraho! About my custom order ${o.code}`)}`} target="_blank" rel="noreferrer" className="glass press flex min-h-12 items-center justify-center gap-2 rounded-2xl font-semibold"><Icon name="chat" className="size-5" /> Message {first}</a>
+        <a href={`https://wa.me/${o.page.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Muraho! About my custom order ${o.code}`)}`} target="_blank" rel="noreferrer" className="glass press flex min-h-12 items-center justify-center gap-2 rounded-full font-semibold"><Icon name="chat" className="size-5" /> Message {first}</a>
+        </div>
       </main>
     </Screen>
   );

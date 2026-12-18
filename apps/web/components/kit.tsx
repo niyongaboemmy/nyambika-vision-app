@@ -40,7 +40,7 @@ export function ThemeToggle({ compact = false, className = "" }: { compact?: boo
               haptic("light");
               setPref(o.value);
             }}
-            className={`hit press inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] font-bold ${on ? "bg-surface-2 text-fg shadow-e1" : "text-fg-muted hover:text-fg"}`}
+            className={`hit press inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-bold ${on ? "bg-surface-2 text-fg shadow-e1" : "text-fg-muted hover:text-fg"}`}
           >
             <Icon name={o.icon} className="size-4" />
             {!compact && <span>{o.label}</span>}

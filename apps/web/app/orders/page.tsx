@@ -13,7 +13,7 @@ export default function Orders() {
   return (
     <Screen>
       <TopBar back="/" title={t("orders.title")} />
-      <main className="space-y-3 p-4">
+      <main className="grid grid-cols-1 content-start gap-3 md:grid-cols-2 lg:gap-5 xl:grid-cols-3 p-4 lg:px-0">
         {data?.map((o) => (
           <Link key={o.id} href={`/orders/${o.id}`} className="glass press flex items-center gap-3 rounded-3xl p-3">
             {o.image ? <img src={o.image} alt="" width={56} height={64} loading="lazy" decoding="async" className="h-16 w-14 shrink-0 rounded-xl bg-white/5 object-cover" /> : <span className="h-16 w-14 shrink-0 rounded-xl bg-white/10" />}

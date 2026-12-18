@@ -549,13 +549,17 @@ export class VrService implements OnModuleInit, OnModuleDestroy {
         const base = `public/media/${s.pageId}/shows/${id}/${item.position}-${v.id}`;
         await this.storage.put(`${base}.glb`, Buffer.from(r.glb_b64, "base64"));
         await this.storage.put(`${base}.png`, Buffer.from(r.poster_b64, "base64"));
-        await this.prisma.fashionShowItem.update({ where: { id: item.id }, data: { status: "READY", glbPath: `${base}.glb`, posterPath: `${base}.png`, bytes: r.bytes, error: null } });
-        await this.metering.record(FIT_COST.kind, "PAGE_ALLOWANCE", FIT_COST.costRwf, null, s.pageId, item.id);
-        aiSpend.inc({ kind: FIT_COST.kind }, FIT_COST.costRwf);
+        // Becoming READY is the claim: when two builds overlap (a queue retry and a manual rebuild), both may dress the
+        // look, but only the one whose update finds it not yet READY meters it. One look, one charge.
+        const { count } = await this.prisma.fashionShowItem.updateMany({ where: { id: item.id, status: { not: "READY" } }, data: { status: "READY", glbPath: `${base}.glb`, posterPath: `${base}.png`, bytes: r.bytes, error: null } });
+        if (count) {
+          await this.metering.record(FIT_COST.kind, "PAGE_ALLOWANCE", FIT_COST.costRwf, null, s.pageId, item.id);
+          aiSpend.inc({ kind: FIT_COST.kind }, FIT_COST.costRwf);
+        }
         ready += 1;
       } catch (e) {
         this.log.warn(`runway item ${item.id} failed: ${(e as Error).message}`);
-        await this.prisma.fashionShowItem.update({ where: { id: item.id }, data: { status: "FALLBACK", error: (e as Error).message.slice(0, 200) } });
+        await this.prisma.fashionShowItem.updateMany({ where: { id: item.id, status: { not: "READY" } }, data: { status: "FALLBACK", error: (e as Error).message.slice(0, 200) } });
         fallback += 1;
       }
     }

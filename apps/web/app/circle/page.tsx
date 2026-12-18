@@ -19,11 +19,11 @@ export default function MyPolls() {
   return (
     <Screen className="pb-10">
       <TopBar back="/wardrobe" title="Your polls" />
-      <div className="space-y-3 px-4 pt-2">
-        <ErrorNote error={error} />
+      <div className="px-4 pt-2 empty:hidden lg:px-0"><ErrorNote error={error} /></div>
+      <div className="grid grid-cols-1 content-start gap-3 md:grid-cols-2 lg:gap-5 xl:grid-cols-3 px-4 pt-2 lg:px-0">
         {data === null && !error && [0, 1].map((i) => <div key={i} className="skeleton h-20 rounded-3xl" />)}
         {data?.length === 0 && (
-          <EmptyState icon="users" title="No polls yet" action={<Link href="/" className="grad-cta press inline-flex min-h-12 items-center rounded-2xl px-5 font-semibold text-white">Ask the Muse</Link>}>
+          <EmptyState icon="users" title="No polls yet" action={<Link href="/shop" className="grad-cta press inline-flex min-h-12 items-center rounded-full px-5 font-semibold text-white">Ask the Muse</Link>}>
             Tap <b>Ask</b> on a look · friends vote on WhatsApp
           </EmptyState>
         )}

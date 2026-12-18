@@ -229,8 +229,10 @@ def signed_distance(points, tri):
         near = np.argsort(((centroid - p) ** 2).sum(1))[:64]
         q = _closest_on_triangles(p, tri[near])
         d = np.linalg.norm(p - q, axis=1)
-        k = d.argmin()
-        out[i] = d[k] * np.sign(np.dot(p - q[k], n[near][k]) or 1.0)
+        # On a shared edge several faces are equally near; the one facing the point most squarely gives the true side.
+        tied = np.flatnonzero(d <= d.min() + 1e-7)
+        side = np.einsum("ij,ij->i", p - q[tied], n[near][tied])
+        out[i] = d.min() * np.sign(side[np.abs(side).argmax()] or 1.0)
     return out
 
 
@@ -329,3 +331,14 @@ def test_dress_route(client, dress_cut):
     assert c2pa.verify(base64.b64decode(body["poster_b64"]))
     bad = client.post("/v1/avatar/dress", json={"params": params, "cutout_b64": b64_image(dress_cut), "category": "shoes"})
     assert bad.status_code == 422
+
+
+def test_mens_sizes_give_a_mens_build():
+    """A shopper who wears men's pieces gets men's proportions for whatever was not measured, under the same label."""
+    man, _ = ab.resolve_measurements({}, "M", "MEN")
+    woman, _ = ab.resolve_measurements({}, "M")
+    assert man["shoulderCm"] > woman["shoulderCm"] and man["hipsCm"] / man["waistCm"] < woman["hipsCm"] / woman["waistCm"]
+    assert ab.nearest_size(man, "MEN") == "M"
+    assert ab.resolve_measurements({"hipsCm": 91}, "M", "MEN")[0]["hipsCm"] == 91
+    body = ab.build_body(man, (0.5, 0.4, 0.3))
+    assert ab.proportion_error(body) < 0.02

@@ -1,7 +1,7 @@
 """E42: try-on through the inference router (self-hosted VTON server on the GPU pool, or hosted).
 
 Set VTON_PROVIDER=routed (and INFERENCE_ROUTING=1) to use it. The hosted side is
-HOSTED_VTON_PROVIDER (default local-compositor). Both serve the same model version, so the
+HOSTED_VTON_PROVIDER (with a pool connected there is none unless named). Both serve the same model version, so the
 generation record keeps one model id; the result carries `routing` (backend, region, cost, fallback).
 """
 from PIL import Image

@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { brandMark } from "../../common/brand";
 
 /** Longest edge of a shared copy: light enough for a cheap Android on mobile data. */
 export const SHARE_MAX_HEIGHT = 960;
@@ -28,15 +29,10 @@ function overlaySvg(width: number, height: number) {
   const markY = height - h - Math.round(6 * s);
   return Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-      <defs>
-        <linearGradient id="o" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#E0703F"/><stop offset=".5" stop-color="#F2B84B"/><stop offset="1" stop-color="#8B5CF6"/>
-        </linearGradient>
-      </defs>
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#0B0A0F" fill-opacity=".9" stroke="#fff" stroke-opacity=".35"/>
       <text x="${x + Math.round(9 * s)}" y="${y + h / 2 + fs * 0.36}" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${fs}" fill="#fff">✦ AI preview</text>
       <rect x="${markX}" y="${markY}" width="${markW}" height="${h}" rx="${r}" fill="#000" fill-opacity=".5"/>
-      <circle cx="${markX + Math.round(12 * s)}" cy="${markY + h / 2}" r="${markR}" fill="url(#o)"/>
+      ${brandMark(markX + Math.round(12 * s) - markR, markY + h / 2 - markR, markR * 2)}
       <text x="${markX + Math.round(23 * s)}" y="${markY + h / 2 + markFs * 0.36}" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="${markFs}" fill="#fff" fill-opacity=".92">Nyambika</text>
     </svg>`,
   );

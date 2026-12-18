@@ -1,7 +1,7 @@
 import { BASE, signIn, start } from "./crawl-lib.mjs";
 
 const { page, shot, finish } = await start("phase0");
-await page.goto(BASE);
+await page.goto(`${BASE}/muse`);
 await shot("home-anon");
 await page.goto(`${BASE}/signin`);
 await shot("signin");

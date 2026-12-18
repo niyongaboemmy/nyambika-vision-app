@@ -1,11 +1,9 @@
 "use client";
 
-import type { Locale } from "@nyambika/i18n";
-import { DetourLink } from "@/components/detour-link";
 import { useEffect, useState } from "react";
-import { Button, Chip, Sheet } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { useSession } from "@/lib/session";
-import { canSpeak, defaultVoice, speak, useVoices, voiceLabel, type SttResult, type VoicePrefs } from "@/lib/voice";
+import type { SttResult } from "@/lib/voice";
 import { Icon } from "@/components/icons";
 
 /** Voice Muse GA (E22) pieces: living orb, consent, transcript review and spoken-reply settings. */
@@ -63,7 +61,7 @@ export function VoiceOrb({ phase, levels, speaking }: { phase: string; levels: n
       )}
       {speaking && !reduced && <span className="absolute inset-3 animate-pulse-ring rounded-full border-2 border-mint/50" />}
       {/* Idle glow as a radial gradient (a box-shadow on an animated layer rasterises with square edges). */}
-      <span className="absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,.42),rgba(139,92,246,.12)_70%,transparent)]" />
+      <span className="absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(192,86,43,.42),rgba(192,86,43,.12)_70%,transparent)]" />
       <span
         className="absolute inset-8 rounded-full"
         style={listening && !reduced ? { transform: `scale(${1 + level * 0.16})`, transition: "transform 90ms cubic-bezier(.2,.8,.2,1)", boxShadow: `0 0 ${60 + level * 90}px rgba(242,184,75,${0.35 + level * 0.4})` } : undefined}
@@ -73,7 +71,7 @@ export function VoiceOrb({ phase, levels, speaking }: { phase: string; levels: n
       <span className="absolute inset-[76px] rounded-full bg-[conic-gradient(from_90deg,#fff8,#8b5cf6aa,#38bdf8aa,#f2b84baa,#fff8)] blur-[2px]" />
       {listening && reduced && (
         <span className="absolute -bottom-2 left-1/2 flex h-3 w-40 -translate-x-1/2 overflow-hidden rounded-full bg-white/15">
-          <span className="h-full bg-gradient-to-r from-violet to-gold" style={{ width: `${Math.round(level * 100)}%` }} />
+          <span className="h-full bg-gradient-to-r from-terra to-gold" style={{ width: `${Math.round(level * 100)}%` }} />
         </span>
       )}
     </div>
@@ -89,24 +87,6 @@ export function RecordingTimer({ elapsed }: { elapsed: number }) {
   );
 }
 
-export function VoiceConsentSheet({ open, onAllow, onType, onClose }: { open: boolean; onAllow: () => void; onType: () => void; onClose: () => void }) {
-  const { t } = useSession();
-  return (
-    <Sheet open={open} onClose={onClose}>
-      <p className="font-display text-xl font-black"><Icon name="mic" className="mr-1.5 inline size-5 align-[-3px]" />{t("voice.consentTitle")}</p>
-      <p className="mt-2 text-sm text-txt/90">{t("voice.consentBody")}</p>
-      <ul className="mt-3 space-y-1 text-sm text-mut">
-        <li>• {t("voice.notStored")}</li>
-        <li>• {t("voice.editFirst")}</li>
-      </ul>
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        <Button variant="glass" onClick={onType}><Icon name="keyboard" className="size-5" /> {t("voice.typeInstead")}</Button>
-        <Button onClick={onAllow}>{t("voice.allow")}</Button>
-      </div>
-      <DetourLink href="/trust" className="mt-3 flex min-h-11 items-center justify-center text-xs text-mut underline">{t("trust.title")}</DetourLink>
-    </Sheet>
-  );
-}
 
 /** Editable transcript before it goes to the Muse (FR-AST-04: speak, then confirm). */
 export function TranscriptReview({ stt, value, onChange, onSend, onRetry }: { stt: SttResult | null; value: string; onChange: (v: string) => void; onSend: () => void; onRetry: () => void }) {
@@ -126,7 +106,7 @@ export function TranscriptReview({ stt, value, onChange, onSend, onRetry }: { st
         onChange={(e) => onChange(e.target.value)}
         rows={2}
         maxLength={500}
-        className="glass w-full resize-none rounded-2xl px-4 py-3 text-center text-lg font-semibold leading-snug outline-none"
+        className="field resize-none text-center text-lg font-semibold leading-snug"
       />
       <p className="mt-1 text-xs text-mut">{t("voice.editHint")}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -134,43 +114,5 @@ export function TranscriptReview({ stt, value, onChange, onSend, onRetry }: { st
         <Button disabled={!value.trim()}><Icon name="send" className="size-5" /> {t("voice.send")}</Button>
       </div>
     </form>
-  );
-}
-
-const LANG_NAME: Record<Locale, string> = { rw: "Kinyarwanda", en: "English", fr: "Français", sw: "Kiswahili" };
-
-export function VoiceSettingsSheet({ open, onClose, prefs, setPrefs }: { open: boolean; onClose: () => void; prefs: VoicePrefs; setPrefs: (p: VoicePrefs) => void }) {
-  const { t, locale } = useSession();
-  const voices = useVoices(locale);
-  const current = prefs.voice[locale];
-  return (
-    <Sheet open={open} onClose={onClose}>
-      <p className="font-display text-xl font-black"><Icon name="volume" className="mr-1.5 inline size-5 align-[-3px]" />{t("voice.replies")}</p>
-      <label className="mt-3 flex items-center gap-3">
-        <span className="flex-1">
-          <span className="block text-sm font-semibold">{t("voice.speakReplies")}</span>
-          <span className="block text-xs text-mut">{t("voice.speakRepliesBody")}</span>
-        </span>
-        <input type="checkbox" role="switch" className="peer sr-only" checked={!prefs.muted} onChange={(e) => setPrefs({ ...prefs, muted: !e.target.checked })} />
-        <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition peer-focus-visible:outline-2 peer-focus-visible:outline-gold ${!prefs.muted ? "bg-mint" : "bg-white/20"}`}>
-          <span className={`absolute top-0.5 size-6 rounded-full bg-white transition-all ${!prefs.muted ? "left-[22px]" : "left-0.5"}`} />
-        </span>
-      </label>
-      <fieldset className="mt-4">
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-widest text-mut">{t("voice.voiceFor")} {LANG_NAME[locale]}</legend>
-        {!canSpeak() || voices.length === 0 ? (
-          <p className="text-sm text-mut">{t("voice.noVoice")}</p>
-        ) : (
-          <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
-            {voices.map((v) => (
-              <Chip key={v.voiceURI} active={(voices.find((x) => x.voiceURI === current) ?? defaultVoice(voices)) === v} onClick={() => setPrefs({ ...prefs, voice: { ...prefs.voice, [locale]: v.voiceURI } })}>
-                {voiceLabel(v)}
-              </Chip>
-            ))}
-          </div>
-        )}
-      </fieldset>
-      <Button variant="glass" className="mt-4 w-full" disabled={prefs.muted || voices.length === 0} onClick={() => speak(t("voice.sample"), locale, prefs)}><Icon name="play" className="size-5" filled /> {t("voice.play")}</Button>
-    </Sheet>
   );
 }

@@ -43,7 +43,7 @@ export function SuggestionCards({ items, writer }: { items: Suggestion[]; writer
             <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider"><Icon name="sparkle" className="size-3.5" /> Suggestion</p>
             <SuggestionText text={s.text} />
             {s.action && (
-              <Link href={s.action.href} className="st-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-cocoa">
+              <Link href={s.action.href} className="st-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-bold text-cocoa">
                 {s.action.label} <Icon name="chevron" className="size-4" />
               </Link>
             )}
@@ -95,7 +95,7 @@ export function GrowthInsights({ pageId, compact = false }: { pageId: string; co
                     <span className="shrink-0 tabular-nums text-cocoa-2">{s.n} · {Math.round(s.share * 100)}%</span>
                   </div>
                   <span className="mt-1 block h-2 overflow-hidden rounded-full bg-paper-2">
-                    <span className={`block h-full rounded-full ${s.source.startsWith("wa") || s.source === "broadcast" ? "bg-emerald-500" : s.source.startsWith("qr") ? "bg-violet-500" : "bg-gradient-to-r from-terra to-violet"}`} style={{ width: `${(s.n / maxSrc) * 100}%` }} />
+                    <span className={`block h-full rounded-full ${s.source.startsWith("wa") || s.source === "broadcast" ? "bg-emerald-500" : s.source.startsWith("qr") ? "bg-violet-500" : "bg-gradient-to-r from-terra to-gold"}`} style={{ width: `${(s.n / maxSrc) * 100}%` }} />
                   </span>
                 </li>
               ))}

@@ -96,7 +96,7 @@ describe("3D shelf + showroom (E35)", () => {
   });
 
   it("booth settings are manager-only and featured ids are filtered to the page", async () => {
-    const shopper = await login(`0789${uniq}1`);
+    const shopper = await login(`0789${uniq.slice(-5)}1`);
     await shopper.put(`/vr/pages/${pageId}/booth`).send({ enabled: true, banner: "x", featured: [] }).expect(403);
     const tailor = await login("0788100001");
     const before = await prisma.showroomBooth.findUnique({ where: { pageId } });
@@ -115,7 +115,7 @@ describe("fashion shows: scheduling, RSVP, reminders, live counts (FR-VR-05)", (
     await tailor.post(`/vr/pages/${pageId}/shows`).send({ title: "Dupes", startsAt: inMin(30), items: [{ productId: products[0].id }, { productId: products[0].id }] }).expect(400);
     const other = await prisma.product.findFirstOrThrow({ where: { pageId: { not: pageId }, status: "PUBLISHED" } });
     await tailor.post(`/vr/pages/${pageId}/shows`).send({ title: "Foreign", startsAt: inMin(30), items: [{ productId: other.id }] }).expect(400);
-    const shopper = await login(`0789${uniq}2`);
+    const shopper = await login(`0789${uniq.slice(-5)}2`);
     await shopper.post(`/vr/pages/${pageId}/shows`).send({ title: "Not mine", startsAt: inMin(30), items: [{ productId: products[0].id }] }).expect(403);
 
     const r = await tailor.post(`/vr/pages/${pageId}/shows`).send({ title: `Test show ${uniq}`, startsAt: inMin(120), items: products.slice(0, 2).map((p) => ({ productId: p.id })) }).expect(201);
@@ -131,7 +131,7 @@ describe("fashion shows: scheduling, RSVP, reminders, live counts (FR-VR-05)", (
   });
 
   it("RSVP is idempotent, counted for the maker without identities, and reminds once inside the window", async () => {
-    const phone = `0789${uniq}3`;
+    const phone = `0789${uniq.slice(-5)}3`;
     const shopper = await login(phone);
     await request(app.getHttpServer()).post(`/vr/shows/${showId}/rsvp`).send({ going: true }).expect(401);
     expect((await shopper.post(`/vr/shows/${showId}/rsvp`).send({ going: true }).expect(201)).body).toMatchObject({ going: true, rsvps: 1 });
@@ -158,7 +158,7 @@ describe("fashion shows: scheduling, RSVP, reminders, live counts (FR-VR-05)", (
     expect(msg.body).toContain(`/m/umurage-wear/shows/${showId}`);
 
     // A late RSVP (already inside the window) is reminded right away.
-    const late = await login(`0789${uniq}4`);
+    const late = await login(`0789${uniq.slice(-5)}4`);
     await late.post(`/vr/shows/${showId}/rsvp`).send({ going: true }).expect(201);
     expect(await sent()).toBe(2);
     // Un-RSVP removes the row; cancelled shows never remind.
@@ -198,7 +198,7 @@ describe("fashion shows: scheduling, RSVP, reminders, live counts (FR-VR-05)", (
     const tailor = await login("0788100001");
     const r = await tailor.post(`/vr/pages/${pageId}/shows`).send({ title: `Cancel me ${uniq}`, startsAt: inMin(20), items: [{ productId: products[0].id }] }).expect(201);
     created.push(r.body.id);
-    const phone = `0789${uniq}5`;
+    const phone = `0789${uniq.slice(-5)}5`;
     const shopper = await login(phone);
     await shopper.post(`/vr/shows/${r.body.id}/rsvp`).send({ going: true }).expect(201);
     expect(await prisma.notification.count({ where: { template: "fashion_show_reminder", refId: r.body.id } })).toBe(1);

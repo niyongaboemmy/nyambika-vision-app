@@ -24,6 +24,10 @@ from PIL import Image
 MODELS = {"tryon": "vton", "video": "video-vton", "avatar": "avatar", "llm": "llm", "stt": "whisper"}
 
 
+# Under the API's 60 s limit, so there is still time to fall back.
+VTON_TIMEOUT_S = float(os.environ.get("INFERENCE_POOL_VTON_TIMEOUT_S", "45"))
+
+
 class PoolError(RuntimeError):
     pass
 
@@ -109,7 +113,7 @@ class PoolClient:
 
     def vton(self, twin: Image.Image, garment: Image.Image, params: dict) -> tuple[Image.Image, dict]:
         body = self.infer(MODELS["tryon"], [bytes_tensor("person", [_b64png(twin)]), bytes_tensor("garment", [_b64png(garment)]),
-                                            json_tensor("params", params)])
+                                            json_tensor("params", params)], timeout=VTON_TIMEOUT_S)
         img = decode(output(body, "image")[0])
         meta = json.loads(output(body, "meta")[0]) if any(o.get("name") == "meta" for o in body.get("outputs", [])) else {}
         meta.setdefault("model_version", body.get("model_version", "pool"))

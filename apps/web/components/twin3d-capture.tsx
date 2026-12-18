@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BodyGuide } from "@/components/body-guide";
+import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui";
 import type { Turnaround } from "@/lib/twin3d";
 
@@ -71,7 +73,7 @@ export function TurnCapture({
         stream = s;
         if (video.current) video.current.srcObject = s;
       })
-      .catch(() => setError("Camera unavailable. Use a synthetic persona or your measurements instead."));
+      .catch(() => setError("Camera unavailable · use your photo instead"));
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, [persona]);
 
@@ -156,43 +158,39 @@ export function TurnCapture({
           : live.framing === "near"
             ? "Step back a little"
             : !live.turning && count > 0 && count < TARGET
-              ? "Keep turning slowly ↻"
+              ? "Keep turning slowly"
               : count >= TARGET
-                ? "Got every side ✓"
-                : "Turn slowly once ↻";
+                ? "Got every side"
+                : "Turn slowly, once around";
 
   const R = 44;
   const C = 2 * Math.PI * R;
   return (
-    <main className="relative mx-4 overflow-hidden rounded-[32px] bg-black" style={{ height: "calc(100dvh - 120px)" }}>
+    <main className="theme-media relative mx-4 h-[calc(100dvh-132px)] overflow-hidden rounded-[28px] bg-[#14110f] shadow-e2 sm:mx-auto sm:aspect-[9/16] sm:w-auto sm:max-w-[calc(100%-32px)] lg:h-[calc(100dvh-200px)]">
       {persona ? (
-        <img src={persona.frames[frame]} alt={`Synthetic persona ${persona.persona} turning, ${Math.round(persona.yaws[frame] ?? 0)}°`} className="h-full w-full object-cover" />
+        <img src={persona.frames[frame]} alt={`Synthetic persona ${persona.persona} turning, ${Math.round(persona.yaws[frame] ?? 0)}°`} className="h-full w-full object-contain" />
       ) : (
         <video ref={video} autoPlay playsInline muted className="h-full w-full -scale-x-100 object-cover" />
       )}
-      {/* Scan ring + outline, like the prototype's mirror scan */}
-      <div className="pointer-events-none absolute inset-0 grid place-items-center">
-        <div className="h-[80%] w-[46%] rounded-[45%_45%_20%_20%] border-2 border-dashed border-sky/60" />
-        <div className="absolute inset-x-[18%] h-10 animate-[scan_2.4s_ease-in-out_infinite] rounded-[50%] border-2 border-sky/80 shadow-[0_0_24px_#38bdf8] motion-reduce:animate-none" />
-      </div>
-      <div className="absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3">
-        <p className="font-display text-2xl font-black drop-shadow">{persona ? "Synthetic turnaround" : "Mirror moment"}</p>
-        <span className="glass rounded-full px-3 py-1 text-sm" role="status" aria-live="polite">{hint}</span>
-        <ul className="flex gap-1.5 text-[11px]" aria-label="Live checks">
+      {!persona && <div className="pointer-events-none absolute inset-0 grid place-items-center"><BodyGuide className="h-[78%]" /></div>}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/70 to-transparent" />
+      <div className="absolute inset-x-0 top-4 flex flex-col items-center gap-2.5 px-4 text-[#fff]">
+        <p className="text-balance text-center font-display text-xl font-bold" role="status" aria-live="polite">{hint}</p>
+        <ul className="flex gap-1.5 text-xs" aria-label="Live checks">
           <CheckChip ok={live.light === "ok"} label="Light" />
           <CheckChip ok={live.framing === "ok"} label="Framing" />
           <CheckChip ok={live.turning || count >= TARGET} label="Turning" />
         </ul>
-        {persona && <span className="rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] text-mut">Synthetic person · no real image used</span>}
       </div>
       <div className="absolute inset-x-0 bottom-5 flex items-center justify-center gap-6">
         <Button variant="glass" onClick={onCancel}>Cancel</Button>
-        <div className="relative grid size-28 place-items-center" role="progressbar" aria-label="Turn coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div className="relative grid size-24 place-items-center" role="progressbar" aria-label="Turn coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
           <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-            <circle cx="50" cy="50" r={R} fill="rgba(11,10,15,.75)" stroke="rgba(255,255,255,.15)" strokeWidth="8" />
-            <circle cx="50" cy="50" r={R} fill="none" stroke="#5eead4" strokeWidth="8" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" style={{ filter: "drop-shadow(0 0 6px #5eead4)" }} />
+            <circle cx="50" cy="50" r={R} fill="rgba(20,17,15,.55)" stroke="rgba(255,255,255,.25)" strokeWidth="5" />
+            <circle cx="50" cy="50" r={R} fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" />
           </svg>
-          <span className="relative font-display text-2xl font-black">{pct}%</span>
+          <span className="relative font-display text-xl font-bold tabular-nums">{pct}%</span>
         </div>
         <span className="w-[88px]" />
       </div>
@@ -202,8 +200,8 @@ export function TurnCapture({
 
 function CheckChip({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <li className={`rounded-full border px-2 py-0.5 font-semibold backdrop-blur ${ok ? "border-mint/50 bg-mint/20 text-mint" : "bg-black/50 text-white/70 border-transparent"}`}>
-      {ok ? "✓" : "·"} {label}
+    <li className={`inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 font-semibold backdrop-blur ${ok ? "text-[#fff]" : "text-[#fff]/60"}`}>
+      <Icon name={ok ? "check" : "more"} className="size-3.5" /> {label}
     </li>
   );
 }

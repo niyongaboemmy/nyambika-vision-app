@@ -902,3 +902,46 @@ mechanisms, before/after and verification are in [`flows.md`](flows.md); `script
 New primitives: `BackButton` / `BackLink` (`components/back-link.tsx`, re-exported from `ui.tsx`), `DetourLink`,
 `ReturnButton` / `NextReturn`, `SignInFlow` + the lazy sign-in sheet (`askSignIn()`), and `TopBar onBack` for
 in-screen steps. `TopBar`'s existing props are unchanged.
+
+## 10. Responsive pass: desktop and tablet layouts
+
+Shopper screens were a 480 px phone column at every width. Phones keep that design; wider screens now get their own
+grid from the same markup (`md` 768 px = tablet, `lg` 1024 px = desktop, `xl` 1280 px = one more column).
+
+**Shared pieces**
+
+| Piece | Phone | Tablet (`md`) | Desktop (`lg`+) |
+|---|---|---|---|
+| `Screen` (+ `ShopperSkeleton`) | 480 px column | 760 px column | 1280 px page (`width="narrow"`: 680), transparent over the body aurora |
+| `SiteNav` (root layout) | hidden (edge menu) | hidden | sticky 64 px bar; hidden on immersive, public one-off, studio and admin routes |
+| `SiteFooter` (root layout) | not downloaded | not downloaded | links, language and theme; same routes as `SiteNav` (`lib/site-chrome.ts`) |
+| `TopBar` | centred title | same | 32 px left-aligned title |
+| `Sheet`, `ActionSheet` | bottom sheet | wider bottom sheet | centred dialog |
+
+**Screens on desktop**
+
+- Muse: question and ask field left, voice stage right, real pieces from makers below (`HomeDiscover`, fetched at `lg`+ only).
+- Looks and try-on: 9:16 stage, action rail, details panel with inline colours, previous / next buttons (`.lk*` in `globals.css`).
+- Bag, order, tailor-made order, poll, agent confirm: content left, sticky summary or timeline right.
+- Garment page `/m/<handle>/pieces/<id>` (new, all sizes): gallery left; price, colours, description, buy, try-on and facts right; then the shop card and more pieces. Garment cards link here (`pieceHref`).
+- Shop page `/m/<handle>`: the whole shop: 3D showroom, identity, then the collection grid (`lg`+; phones use the "N pieces" chip, whose quick look links to the garment page).
+- Saved, wardrobe, makers, orders, tailor-made, polls: image or card grids, 2 to 5 columns.
+- Sign in, join, mirror, 3D twin: two-column split. Trust centre and credits: two text columns.
+
+**Colour roles** (tokens in `globals.css`)
+
+- Canvas and cards: warm neutrals. Terracotta: primary action and links. Gold: highlight, and the accent in dark mode.
+- Prices are ink, not accent. Violet marks AI only. The multicolour sweep belongs to the brand orb alone.
+- Type on a photo or dark chip is `text-[#fff]` (`text-white` is dark ink in the light theme).
+
+**Showroom links**: the shop hero and its sticky bar, the garment page (top bar and shop card), each card in Browse makers, and the maker row on a look.
+
+**Text fields**: `className="field"` (48 px, 16 px type and padding, resting edge); `field-label` above it. The focus ring is drawn inside the box, so nothing can clip it. Never nest a scroll area inside `Sheet`: the sheet already scrolls.
+
+**Rules for new screens**
+
+1. Wrap in `Screen`; cancel phone gutters with `lg:px-0` (the page already pads).
+2. Start card grids at `grid-cols-1`, never a bare `grid`: an implicit column grows past a 360 px screen.
+3. A fixed bottom bar on phones becomes a sticky aside or a header button at `lg`.
+4. `.glass`, `.aurora` and `.material` are plain CSS, so overriding them needs an important utility (`lg:bg-transparent!`).
+5. Run `node scripts/crawl-responsive.mjs` (360, 768, 1024, 1280, 1920; overflow, cut-off content, nav, footer, console errors).

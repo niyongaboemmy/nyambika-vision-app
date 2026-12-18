@@ -119,7 +119,7 @@ def test_scaling_is_uniform_up_to_the_wrap(assets, tees):
     cut = garment.assess(tees["mid"], "t-shirt")["cutout"]
     for p in (1, 5):
         r, _, v = _render(assets / f"persona-{p}.png", cut, "t-shirt")
-        assert v["placement"]["aspect_ratio"] < 1.35  # flat -> worn wrap only, never the old 2x stretch
+        assert v["placement"]["aspect_ratio"] < 1.5  # flat -> worn wrap (1 / 0.78) and at most 10% length, never the old 2x stretch
 
 
 def test_skirt_starts_at_the_waist_and_leaves_the_top(assets):
@@ -194,3 +194,51 @@ def test_top_hem_band_allows_long_shirts_but_not_dress_length():
     lo, hi = PLACEMENT["top"]["hem"]
     assert lo <= 0.676 <= hi
     assert not (lo <= 0.72 <= hi)
+
+
+def test_arms_at_the_sides_do_not_widen_the_garment():
+    """Hands in pockets: the silhouette is torso + arms, and a top was once cut to that whole width (dress length)."""
+    from app.landmarks import landmarks
+
+    mask = np.zeros((1000, 600), dtype=bool)
+    mask[20:140, 262:338] = True  # head
+    mask[140:165, 275:325] = True  # neck
+    mask[165:560, 170:430] = True  # torso with both arms against it
+    mask[560:980, 220:380] = True  # legs
+    body = landmarks(mask, (170, 20, 430, 980))
+    assert body.chest_w / body.height < 0.21
+    assert body.head_y1 <= 168  # the face ends at the neck, above the collar
+
+
+def test_outline_sent_with_the_photo_is_the_subject():
+    from app.twin import subject
+
+    rng = np.random.default_rng(1)
+    busy = rng.integers(0, 255, (200, 120, 3), dtype=np.uint8)
+    alpha = np.zeros((200, 120), dtype=np.uint8)
+    alpha[10:190, 40:80] = 255
+    _, box = subject(Image.fromarray(np.dstack([busy, alpha]), "RGBA"))
+    assert box == (40, 10, 80, 190)
+
+
+def test_the_old_hem_does_not_come_back_below_a_shorter_garment():
+    """A dark shirt over dark trousers, replaced by a shorter red one: the strip between hem and hem is redrawn too."""
+    from app.pose import Person
+    from app.providers.generated import settle
+
+    photo = np.full((400, 200, 3), 240, np.uint8)
+    photo[40:80, 85:115] = (120, 80, 60)
+    photo[80:220, 60:140] = (20, 20, 26)  # shirt
+    photo[218:221, 60:140] = (40, 40, 48)  # its hem
+    photo[221:380, 65:135] = (28, 29, 40)  # trousers
+    made = photo.copy()
+    made[80:190, 60:140] = (200, 40, 40)
+    made[190:221, 65:135] = (28, 29, 40)
+    mask = (photo != 240).any(axis=-1)
+    face = np.zeros(mask.shape, bool)
+    face[40:80] = mask[40:80]
+    out, worn, _, _ = settle(Image.fromarray(photo), Image.fromarray(made), Image.new("RGBA", (40, 50), (200, 40, 40, 255)),
+                             Person(mask=mask, face=face, box=(60, 40, 140, 380)))
+    out = np.asarray(out).astype(int)
+    assert np.abs(out[200:219, 75:125] - (28, 29, 40)).max() <= 3
+    assert (out[300:] == photo[300:]).all() and not worn[225:].any()

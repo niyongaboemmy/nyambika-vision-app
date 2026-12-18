@@ -284,7 +284,7 @@ export function SharedRoom({ engine, room, signedIn, seated, show }: { engine: S
               setIntro(false); // one sheet at a time; the intro comes back signed in, ready to join
               if (await askSignIn("Sign in to join")) setIntro(true);
             }}
-            className="grad-cta mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl font-bold"
+            className="grad-cta mt-4 flex min-h-12 w-full items-center justify-center rounded-full font-bold"
           >
             Sign in to join
           </button>
@@ -326,7 +326,7 @@ export function SharedRoom({ engine, room, signedIn, seated, show }: { engine: S
             {you && <p className="mt-1 text-xs text-mut">You are {you.nick}{you.seat === "spectator" ? " (watching)" : ""}.</p>}
             {note && <p className="mt-2 rounded-2xl bg-white/5 p-2 text-xs" role="status">{note}</p>}
             {host && show && (
-              <button onClick={() => client.current?.send({ t: "h", a: "runway", show: show.id })} className="grad-cta mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl font-bold">
+              <button onClick={() => client.current?.send({ t: "h", a: "runway", show: show.id })} className="grad-cta mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full font-bold">
                 <Icon name="play" className="mr-1 inline size-4 align-[-3px]" filled />Start the runway · {show.title}
               </button>
             )}

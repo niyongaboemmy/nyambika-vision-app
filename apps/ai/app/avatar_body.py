@@ -2,8 +2,8 @@
 
 Builds a stylised, skinned body mesh whose proportions come from the shopper's measurement
 profile (or the photo twin's size estimate): lofted elliptical torso cross-sections whose
-circumferences match bust/waist/hips, tapered limb tubes, a stylised head with hair (never a
-likeness), an 18-joint skeleton, linear-blend skin weights and three animation clips
+circumferences match bust/waist/hips, limbs joined to it by a soft union, a generic sculpted head,
+hands and shoes (avatar_detail.py; never a likeness), plain clothes, an 18-joint skeleton, linear-blend skin weights and three animation clips
 (Idle, Walk, Turn). Metre scale, y up, facing +z, feet on y = 0.
 
 This is NOT 3D Gaussian splatting on SMPL-X: it is the CPU stand-in behind the same provider
@@ -16,9 +16,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import avatar_detail as detail
 from .gltf import GltfBuilder, linear_to_srgb, quat_axis_angle, srgb_to_linear
 
-MODEL_VERSION = "parametric-body@1.0"
+MODEL_VERSION = "parametric-body@2.0"
 MAX_TRIANGLES = 25_000
 
 # Same table as packages/contracts TWIN_SIZE_PREFILL (cm). Used when the profile lacks a field.
@@ -30,14 +31,42 @@ SIZE_PREFILL = {
     "XL": {"heightCm": 168, "bustCm": 106, "waistCm": 89, "hipsCm": 113, "inseamCm": 77, "shoulderCm": 42, "sleeveCm": 60, "neckCm": 38},
     "XXL": {"heightCm": 168, "bustCm": 116, "waistCm": 99, "hipsCm": 123, "inseamCm": 77, "shoulderCm": 44, "sleeveCm": 61, "neckCm": 40},
 }
+# The same labels in men's sizing: broader shoulders and chest, straighter hips. Used when the shopper wears men's pieces.
+SIZE_PREFILL_MEN = {
+    "XS": {"heightCm": 170, "bustCm": 86, "waistCm": 72, "hipsCm": 88, "inseamCm": 79, "shoulderCm": 42, "sleeveCm": 61, "neckCm": 36},
+    "S": {"heightCm": 173, "bustCm": 92, "waistCm": 78, "hipsCm": 93, "inseamCm": 80, "shoulderCm": 44, "sleeveCm": 62, "neckCm": 37},
+    "M": {"heightCm": 175, "bustCm": 98, "waistCm": 84, "hipsCm": 98, "inseamCm": 81, "shoulderCm": 45.5, "sleeveCm": 63, "neckCm": 39},
+    "L": {"heightCm": 177, "bustCm": 105, "waistCm": 91, "hipsCm": 104, "inseamCm": 82, "shoulderCm": 47, "sleeveCm": 64, "neckCm": 41},
+    "XL": {"heightCm": 178, "bustCm": 113, "waistCm": 100, "hipsCm": 111, "inseamCm": 82, "shoulderCm": 49, "sleeveCm": 65, "neckCm": 43},
+    "XXL": {"heightCm": 178, "bustCm": 122, "waistCm": 110, "hipsCm": 119, "inseamCm": 82, "shoulderCm": 51, "sleeveCm": 66, "neckCm": 45},
+}
+
+
+def size_table(cut: str | None) -> dict:
+    return SIZE_PREFILL_MEN if cut == "MEN" else SIZE_PREFILL
+
+
 SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
 LIMITS = {"heightCm": (90, 220), "bustCm": (50, 180), "waistCm": (40, 180), "hipsCm": (50, 200), "inseamCm": (40, 110),
           "shoulderCm": (25, 65), "sleeveCm": (30, 90), "neckCm": (25, 60)}
 
 BODYSUIT = (0.165, 0.153, 0.2)  # neutral studio base layer (sRGB)
 HAIR = (0.118, 0.086, 0.07)
-SHOES = (0.12, 0.1, 0.1)
-EYES = (0.06, 0.045, 0.04)
+SHOES = (0.86, 0.85, 0.83)
+EYES = (0.09, 0.055, 0.04)
+# material group -> (glTF material name, sRGB or None for the shopper's skin, roughness)
+MATERIALS = {
+    "skin": ("skin", None, 0.58), "suit": ("bodysuit", BODYSUIT, 0.8), "tee": ("tee", (0.80, 0.77, 0.72), 0.92),
+    "trousers": ("trousers", (0.17, 0.175, 0.2), 0.9), "hair": ("hair", HAIR, 0.95), "sclera": ("sclera", (0.88, 0.86, 0.83), 0.35),
+    "eyes": ("eyes", EYES, 0.2), "shoes": ("shoes", SHOES, 0.7), "sole": ("sole", (0.95, 0.94, 0.92), 0.8),
+}
+
+
+def group_colour(body: "Body", group: str) -> np.ndarray:
+    rgb = MATERIALS[group][1]
+    return np.asarray(body.skin_srgb if rgb is None else rgb, dtype=np.float64)
+
+
 
 JOINTS = ["root", "hips", "spine", "chest", "neck", "head",
           "shoulder_L", "elbow_L", "wrist_L", "shoulder_R", "elbow_R", "wrist_R",
@@ -63,17 +92,20 @@ def axes_for(circ_m: float, depth_ratio: float) -> tuple[float, float]:
     return a, a * depth_ratio
 
 
-def nearest_size(m: dict) -> str:
+def nearest_size(m: dict, cut: str | None = None) -> str:
     """Size label whose prefill bust/waist/hips is closest (used for ease and as a fallback)."""
+    table = size_table(cut)
+
     def d(s):
-        p = SIZE_PREFILL[s]
+        p = table[s]
         return sum((m.get(k, p[k]) - p[k]) ** 2 for k in ("bustCm", "waistCm", "hipsCm"))
-    return min(SIZE_PREFILL, key=d)
+    return min(table, key=d)
 
 
-def resolve_measurements(measurements: dict | None, size_estimate: str | None) -> tuple[dict, list[str]]:
+def resolve_measurements(measurements: dict | None, size_estimate: str | None, cut: str | None = None) -> tuple[dict, list[str]]:
     """Profile values win; missing fields come from the size estimate's prefill. Returns (cm dict, sources)."""
-    base = SIZE_PREFILL.get((size_estimate or "M").upper(), SIZE_PREFILL["M"])
+    table = size_table(cut)
+    base = table.get((size_estimate or "M").upper(), table["M"])
     out, from_profile = {}, []
     for k, v in base.items():
         given = (measurements or {}).get(k)
@@ -111,6 +143,7 @@ class Body:
     positions: np.ndarray | None = None
     weights_j: np.ndarray | None = None
     weights_w: np.ndarray | None = None
+    tint: np.ndarray | None = None  # per-vertex multiplier on the material colour (lips, brows, contact shade)
     groups: dict = field(default_factory=dict)  # material -> list of tris
     parts: list = field(default_factory=list)
     landmark_rings: dict = field(default_factory=dict)  # name -> (start index, count)
@@ -129,7 +162,7 @@ class Body:
 
     def envelope(self, y: float) -> tuple[float, float, float]:
         """Ellipse (a, b, cz) that encloses the body cross-section at height y (torso or both legs)."""
-        if y >= self.y["crotch"]:
+        if y > self.leg["ys"][0]:
             return self.torso_axes(y)
         r = self.leg_radius(y)
         a = self.leg["x"] + r
@@ -138,11 +171,17 @@ class Body:
         x = self.leg["x"] + r * np.cos(phi)
         z = r * np.sin(phi)
         inside = np.clip(1 - (x / a) ** 2, 1e-6, 1)
-        return a, float(max(r, (z / np.sqrt(inside)).max())), 0.0
+        b = float(max(r, (z / np.sqrt(inside)).max()))
+        if y >= self.y["crotch"]:  # the tops of the thighs are inside the pelvis: whichever stands out further
+            ta, tb, cz = self.torso_axes(y)
+            return max(a, ta), max(b + abs(cz), tb), cz
+        return a, b, 0.0
 
 
-def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) -> Body:
-    """a_pose_deg: arm abduction; the R4 drape spike uses a wider A-pose so cloth fits between arm and torso."""
+def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG, outfit: tuple[str, ...] = ()) -> Body:
+    """a_pose_deg: arm abduction; the R4 drape spike uses a wider A-pose so cloth fits between arm and torso.
+    outfit: any of "tee", "trousers", "bare_shoulders" (base layer that stays out of sight under a dress); the
+    default is the plain base layer."""
     m = measurements
     b = Body(m=m, skin_srgb=tuple(float(c) for c in skin_srgb))
     H = m["heightCm"] / 100
@@ -157,10 +196,10 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
     }
     y["crotch"] = min(y["crotch"], y["hips"] - 0.045 * s)
     y["armpit"] = (y["bust"] + y_sh) / 2 + 0.01 * s
-    hair_ry = 1.12
     ry = head_h / 2
-    y["head_c"] = H - 0.03 * s - hair_ry * ry
-    y["chin"] = y["head_c"] - ry * 0.92
+    hair_t = 0.011 * s
+    y["head_c"] = H - hair_t - ry
+    y["chin"] = y["head_c"] - ry * 0.94
     b.y = y
 
     ah, bh = axes_for(m["hipsCm"] / 100, 0.78)
@@ -170,32 +209,26 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
     sh_a = m["shoulderCm"] / 200 * 1.06
     # Torso landmark rings bottom → top: (name, y, a, b, cz)
     marks = [
-        ("base", y["crotch"] + 0.012 * s, ah * 0.9, bh * 0.92, -0.004),
-        ("lowhip", (y["crotch"] + y["hips"]) / 2, ah * 0.985, bh * 0.99, -0.008),
+        ("base", y["crotch"] + 0.012 * s, ah * 0.9, bh * 0.66, -0.004),
+        ("lowhip", (y["crotch"] + y["hips"]) / 2, ah * 0.985, bh * 0.90, -0.008),
         ("hips", y["hips"], ah, bh, -0.01),
         ("abdomen", (y["hips"] + y["waist"]) / 2, (ah + aw) / 2 * 0.985, (bh + bw) / 2, -0.004),
         ("waist", y["waist"], aw, bw, 0.0),
         ("underbust", (y["waist"] + y["bust"]) / 2 + 0.01 * s, (aw + ab) / 2, (bw + bb) / 2 * 0.98, 0.004),
         ("bust", y["bust"], ab, bb, 0.012),
         ("armpit", y["armpit"], max(ab * 1.0, sh_a * 0.84), bb * 0.92, 0.006),
-        ("shoulder", y_sh - 0.008 * s, sh_a, bb * 0.72, -0.004),
+        ("shoulder", y_sh - 0.006 * s, sh_a, bb * 0.72, -0.004),
         ("trap", y_sh + 0.02 * s, sh_a * 0.58, bb * 0.6, -0.008),
-        ("neck", y["neck"], an, bn, -0.006),
-        ("neck_top", y["chin"] + 0.01 * s, an * 0.94, bn * 0.94, -0.004),
+        ("neck", y["neck"], an, bn, -0.010),
+        ("neck_top", y["chin"] + 0.04 * s, an * 0.90, bn * 0.94, -0.014),
     ]
-    # Densify between landmarks (smooth interpolation keeps the exact landmark rings).
-    rings = []
-    landmark_idx = {}
-    for i, (name, yy, a, bb_, cz) in enumerate(marks):
-        landmark_idx[name] = len(rings)
-        rings.append((yy, a, bb_, cz))
-        if i + 1 < len(marks):
-            _, y2, a2, b2, c2 = marks[i + 1]
-            steps = 2 if name not in ("shoulder", "trap", "neck") else 1
-            for k in range(1, steps + 1):
-                t = k / (steps + 1)
-                ts = _smooth(t) * 0.5 + t * 0.5
-                rings.append((yy + (y2 - yy) * t, a + (a2 - a) * ts, bb_ + (b2 - bb_) * ts, cz + (c2 - cz) * ts))
+    # One smooth curve through the landmarks (which stay exact), so the torso has no visible bands.
+    my = np.array([k[1] for k in marks])
+    ry_ = np.array([v for v in np.linspace(my[0], my[-1], 34) if np.abs(my - v).min() > 0.006 * s])
+    ry_ = np.sort(np.concatenate([ry_, my]))
+    cols = [np.interp(ry_, *detail.resample(my, [k[c] for k in marks], 400)) for c in (2, 3, 4)]
+    rings = [(float(v), float(a), float(d), float(c)) for v, a, d, c in zip(ry_, *cols)]
+    landmark_idx = {k[0]: int(np.argmin(np.abs(ry_ - k[1]))) for k in marks}
     b.rings = rings
 
     leg_x = ah * 0.47
@@ -203,11 +236,19 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
                        (y["knee"] + y["ankle"]) / 2 + 0.04 * s, y["ankle"] + 0.03 * s, y["ankle"]])
     hc = m["hipsCm"] / 100
     leg_c = np.array([0.6, 0.58, 0.5, 0.4, 0.37, 0.36, 0.24, 0.22]) * hc
-    b.leg = {"x": leg_x, "ys": leg_ys, "r": leg_c / (2 * np.pi)}
+    up, r_up = detail.resample(leg_ys[::-1], leg_c[::-1] / (2 * np.pi), 20)
+    leg_ys, leg_r = up[::-1], r_up[::-1]
+    if "trousers" in outfit:
+        # Straight cut: follows the thigh, then falls to a fixed hem instead of clinging to knee and calf.
+        at = [y["ankle"], y["knee"] - 0.04 * s, y["crotch"] - 0.06 * s, y["crotch"], leg_ys[0]]
+        thigh = np.interp(at[2:], up, r_up) + 0.006 * s
+        cut = [0.056 * s, max(0.066 * s, 0.82 * thigh[0]), *thigh]
+        leg_r = np.maximum(np.interp(leg_ys, *detail.resample(at, cut, 300)), leg_r + 0.003 * s)
+    b.leg = {"x": leg_x, "ys": leg_ys, "r": leg_r}
 
     alpha = np.radians(a_pose_deg)
     upper, fore, hand = 0.186 * H, 0.146 * H, 0.1 * H
-    sh_y = y_sh - 0.03 * s
+    sh_y = y_sh - 0.038 * s
     joints = {
         "root": np.zeros(3), "hips": np.array([0, y["hips"], 0]), "spine": np.array([0, y["waist"], 0]),
         "chest": np.array([0, y["bust"], 0]), "neck": np.array([0, y["neck"], 0]), "head": np.array([0, y["chin"] + 0.02 * s, 0]),
@@ -226,8 +267,9 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
     P: list[np.ndarray] = []
     WJ: list[np.ndarray] = []
     WW: list[np.ndarray] = []
-    groups: dict[str, list] = {"skin": [], "suit": [], "hair": [], "eyes": [], "shoes": []}
+    groups: dict[str, list] = {k: [] for k in MATERIALS}
     count = [0]
+    tints: dict[int, np.ndarray] = {}  # part start -> tint
 
     def add(pos: np.ndarray, wj: np.ndarray, ww: np.ndarray, name: str) -> int:
         start = count[0]
@@ -260,27 +302,41 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
         groups[group].extend(tris)
         return tris
 
+    def solid(pos, tris, joint, name, group, tint=None):
+        """A rigid part on one joint."""
+        n = len(pos)
+        st = add(pos, *weights(n, [(np.full(n, J[joint]), np.ones(n))]), name)
+        groups[group].extend((np.asarray(tris) + st).tolist())
+        if tint is not None:
+            tints[st] = tint
+        return st
+
     # ── torso ──
     th = np.linspace(0, 2 * np.pi, TORSO_SEG, endpoint=False)
     # Ring vertex c at angle θ: x = a cos θ, z = cz + b sin θ. Rings bottom → top (y increasing).
     tpos = np.concatenate([np.stack([a * np.cos(th), np.full(TORSO_SEG, yy), cz + bb_ * np.sin(th)], axis=1) for yy, a, bb_, cz in rings])
-    ty = tpos[:, 1]
-    chain = [("hips", y["hips"]), ("spine", y["waist"]), ("chest", y["bust"]), ("neck", y["neck"])]
-    cy = np.array([c[1] for c in chain])
-    ci = np.array([J[c[0]] for c in chain])
-    seg_i = np.clip(np.searchsorted(cy, ty) - 1, 0, len(cy) - 2)
-    tt = np.clip((ty - cy[seg_i]) / (cy[seg_i + 1] - cy[seg_i]), 0, 1)
-    w_up = _smooth(tt)
-    ws_sh = _smooth((np.abs(tpos[:, 0]) / sh_a - 0.62) / 0.38) * _smooth((ty - y["armpit"]) / (y_sh - y["armpit"])) * 0.55
-    sh_j = np.where(tpos[:, 0] > 0, J["shoulder_L"], J["shoulder_R"])
-    ws_leg = _smooth((y["crotch"] + 0.09 * s - ty) / (0.09 * s)) * 0.45 * _smooth(np.abs(tpos[:, 0]) / (ah * 0.5))
-    leg_j = np.where(tpos[:, 0] > 0, J["upleg_L"], J["upleg_R"])
-    rest = 1 - ws_sh - ws_leg
-    wj, ww = weights(len(tpos), [(ci[seg_i], rest * (1 - w_up)), (ci[seg_i + 1], rest * w_up), (sh_j, ws_sh), (leg_j, ws_leg)])
+    def torso_weights(tpos):
+        ty = tpos[:, 1]
+        chain = [("hips", y["hips"]), ("spine", y["waist"]), ("chest", y["bust"]), ("neck", y["neck"])]
+        cy = np.array([c[1] for c in chain])
+        ci = np.array([J[c[0]] for c in chain])
+        seg_i = np.clip(np.searchsorted(cy, ty) - 1, 0, len(cy) - 2)
+        tt = np.clip((ty - cy[seg_i]) / (cy[seg_i + 1] - cy[seg_i]), 0, 1)
+        w_up = _smooth(tt)
+        ws_sh = _smooth((np.abs(tpos[:, 0]) / sh_a - 0.62) / 0.38) * _smooth((ty - y["armpit"]) / (y_sh - y["armpit"])) * 0.55
+        sh_j = np.where(tpos[:, 0] > 0, J["shoulder_L"], J["shoulder_R"])
+        ws_leg = _smooth((y["crotch"] + 0.09 * s - ty) / (0.09 * s)) * 0.45 * _smooth(np.abs(tpos[:, 0]) / (ah * 0.5))
+        leg_j = np.where(tpos[:, 0] > 0, J["upleg_L"], J["upleg_R"])
+        rest = 1 - ws_sh - ws_leg
+        return weights(len(tpos), [(ci[seg_i], rest * (1 - w_up)), (ci[seg_i + 1], rest * w_up), (sh_j, ws_sh), (leg_j, ws_leg)])
+
+    wj, ww = torso_weights(tpos)
     t0 = add(tpos, wj, ww, "torso")
     n_r = len(rings)
     for r in range(n_r - 1):
-        grp = "skin" if r >= landmark_idx["trap"] + 1 else "suit"
+        base = "trousers" if "trousers" in outfit and r < landmark_idx["hips"] else "tee" if "tee" in outfit else "suit"
+        bare = landmark_idx["armpit"] - 1 if "bare_shoulders" in outfit else landmark_idx["trap"] + 1
+        grp = "skin" if r >= bare else base
         for c in range(TORSO_SEG):
             a0 = t0 + r * TORSO_SEG + c
             a1 = t0 + r * TORSO_SEG + (c + 1) % TORSO_SEG
@@ -289,8 +345,27 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
     # Bottom cap (fan) so the inside never shows between the legs.
     bc = add(np.array([[0, rings[0][0] - 0.01 * s, rings[0][3]]]), *weights(1, [(np.array([J["hips"]]), np.ones(1))]), "torso_cap")
     for c in range(TORSO_SEG):
-        groups["suit"].append((bc, t0 + c, t0 + (c + 1) % TORSO_SEG))
+        groups["trousers" if "trousers" in outfit else "suit"].append((bc, t0 + c, t0 + (c + 1) % TORSO_SEG))
     b.landmark_rings = {k: (t0 + v * TORSO_SEG, TORSO_SEG) for k, v in landmark_idx.items()}
+
+    # Tee hem: hangs free of the hips instead of being painted on.
+    if "tee" in outfit:
+        hy = np.linspace(y["waist"], y["hips"] - 0.035 * s, 8)
+        off = 0.011 * s * _smooth(np.linspace(0, 1, 8)) + 0.0005
+        shell = []
+        for yy, o in zip(hy, off):
+            a_, b_, c_ = b.torso_axes(yy)
+            fold = 1 + 0.1 * np.sin(5 * th + 0.6) * (o / off[-1])
+            shell.append(np.stack([(a_ + o * fold) * np.cos(th), np.full(TORSO_SEG, yy), c_ + (b_ + o * fold) * np.sin(th)], 1))
+        a_, b_, c_ = b.torso_axes(hy[-1])
+        shell[0:0] = [np.stack([(a_ + 0.001) * np.cos(th), np.full(TORSO_SEG, hy[-1] + 0.004), c_ + (b_ + 0.001) * np.sin(th)], 1)]
+        order = [shell[0], *shell[:0:-1]]  # under the hem, round it, then up to the waist
+        hpos = np.concatenate(order)
+        ht = add(hpos, *torso_weights(hpos), "tee")
+        for r in range(len(order) - 1):
+            for c in range(TORSO_SEG):
+                a0, a1 = ht + r * TORSO_SEG + c, ht + r * TORSO_SEG + (c + 1) % TORSO_SEG
+                groups["tee"].extend([(a0, a0 + TORSO_SEG, a1), (a1, a0 + TORSO_SEG, a1 + TORSO_SEG)])
 
     # ── legs ──
     lth = np.linspace(0, 2 * np.pi, LIMB_SEG, endpoint=False)
@@ -307,20 +382,17 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
         wj, ww = weights(len(pos), [(np.full(len(pos), J[f"upleg_{side}"]), up), (np.full(len(pos), J[f"knee_{side}"]), w_knee * (1 - w_ankle)),
                                     (np.full(len(pos), J[f"ankle_{side}"]), w_ankle), (np.full(len(pos), J["hips"]), (1 - w_knee) * w_hip)])
         st = add(pos, wj, ww, f"leg_{side}")
-        suit_rings = 3  # shorts to mid-thigh
+        mid_thigh = (y["crotch"] + y["knee"]) / 2
         for r in range(len(ys) - 1):
-            grp = "suit" if r < suit_rings - 1 else "skin"
+            grp = "trousers" if "trousers" in outfit else "suit" if ys[r + 1] >= mid_thigh - 1e-6 else "skin"
             for c in range(LIMB_SEG):
                 a0 = st + r * LIMB_SEG + c
                 a1 = st + r * LIMB_SEG + (c + 1) % LIMB_SEG
                 b0, b1 = a0 + LIMB_SEG, a1 + LIMB_SEG
                 # Rings run top → bottom here, so winding is reversed relative to the torso.
                 groups[grp].extend([(a0, a1, b0), (a1, b1, b0)])
-        # Foot (shoe): ellipsoid forward of the ankle.
-        fpos, ftris = ellipsoid(np.array([sx * leg_x, 0.032 * s, 0.04 * s]), np.array([0.04 * s, 0.032 * s, 0.11 * s]), 10, 16)
-        fpos[:, 1] = np.maximum(fpos[:, 1], 0.0)
-        fs = add(fpos, *weights(len(fpos), [(np.full(len(fpos), J[f"ankle_{side}"]), np.ones(len(fpos)))]), f"foot_{side}")
-        groups["shoes"].extend([(fs + a, fs + bq, fs + c) for a, bq, c in ftris])
+        for (fpos, ftris), grp in zip(detail.shoe(sx * leg_x, sx, s), ("shoes", "sole")):
+            solid(fpos, ftris, f"ankle_{side}", f"foot_{side}", grp)
 
     # ── arms ──
     for side, sx in (("L", 1), ("R", -1)):
@@ -333,8 +405,23 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
         L = np.linalg.norm(wr - sh)
         ts = np.array([-0.03, 0.0, 0.25, 0.5, 0.75, 1.0])
         tn = np.concatenate([ts * (np.linalg.norm(el - sh) / L), [np.linalg.norm(el - sh) / L + f * (1 - np.linalg.norm(el - sh) / L) for f in (0.25, 0.5, 0.8, 1.0)]])
-        circ = np.array([0.34, 0.32, 0.31, 0.29, 0.26, 0.245, 0.26, 0.24, 0.2, 0.17]) * bc_
-        rr = circ / (2 * np.pi)
+        circ = np.array([0.29, 0.30, 0.31, 0.29, 0.26, 0.245, 0.26, 0.24, 0.2, 0.17]) * bc_
+        tn, rr = detail.resample(tn, circ / (2 * np.pi), 22)
+        sleeve = np.zeros(len(tn), dtype=bool)
+        if "tee" in outfit:
+            # Sleeve to mid upper arm: lifted cloth with a real edge (two rings at the same height).
+            hem = 0.62 * np.linalg.norm(el - sh) / L
+            keep = np.abs(tn - hem) > 0.02
+            tn, rr = np.concatenate([tn[keep], [hem, hem + 1e-4]]), np.concatenate([rr[keep], np.interp([hem, hem], tn, rr)])
+            o = np.argsort(tn)
+            tn, rr = tn[o], rr[o]
+            sleeve = tn <= hem
+            rr = rr + np.where(sleeve, 0.004 * s + 0.006 * s * np.clip(tn / hem, 0, 1), 0)
+        # Rounded shoulder cap instead of an open tube end.
+        cap = np.radians([8, 25, 42, 59, 75])
+        tn = np.concatenate([tn[0] - rr[0] * 0.8 * np.cos(cap) / L, tn])
+        sleeve = np.concatenate([np.full(len(cap), "tee" in outfit), sleeve])
+        rr = np.concatenate([rr[0] * np.sin(cap), rr])
         pos = np.concatenate([sh + d * (t * L) + r * (np.cos(lth)[:, None] * u + 0.92 * np.sin(lth)[:, None] * w) for t, r in zip(tn, rr)])
         proj = (pos - sh) @ d / L
         e = np.linalg.norm(el - sh) / L
@@ -350,56 +437,83 @@ def build_body(measurements: dict, skin_srgb, a_pose_deg: float = A_POSE_DEG) ->
                 a1 = st + r * LIMB_SEG + (c + 1) % LIMB_SEG
                 b0, b1 = a0 + LIMB_SEG, a1 + LIMB_SEG
                 tri = [(a0, a1, b0), (a1, b1, b0)] if sx > 0 else [(a0, b0, a1), (a1, b0, b1)]
-                groups["skin"].extend(tri)
-        # Hand: flattened ellipsoid along the arm direction.
-        hc_ = wr + d * (hand * 0.45)
-        hpos, htris = ellipsoid(np.zeros(3), np.array([0.038 * s, hand * 0.5, 0.017 * s]), 8, 12)
-        rot = np.stack([u * sx, -d, w], axis=1)  # right-handed frame, local y along -d (down the arm)
-        hpos = hpos @ rot.T + hc_
-        hs = add(hpos, *weights(len(hpos), [(np.full(len(hpos), J[f"wrist_{side}"]), np.ones(len(hpos)))]), f"hand_{side}")
-        groups["skin"].extend([(hs + a, hs + bq, hs + c) for a, bq, c in htris])
+                groups["tee" if sleeve[r + 1] else "skin"].extend(tri)
+        for hpos, htris in detail.hand(wr, d, -u, hand, rr[-1]):
+            solid(hpos, htris, f"wrist_{side}", f"hand_{side}", "skin")
 
-    # ── head, hair, eyes (stylised, not a likeness) ──
-    rx, rz = 0.074 * s, 0.092 * s
-    hcen = np.array([0, y["head_c"], 0.006])
-    hpos, htris = ellipsoid(hcen, np.array([rx, ry, rz]), 18, 28)
-    head_w = weights(len(hpos), [(np.full(len(hpos), J["head"]), np.ones(len(hpos)))])
-    hs = add(hpos, *head_w, "head")
-    groups["skin"].extend([(hs + a, hs + bq, hs + c) for a, bq, c in htris])
-    hair_c = hcen + np.array([0, 0.03 * s, -0.022 * s])
-    gpos, gtris = hair_cap(hair_c, np.array([rx * 1.42, ry * hair_ry, rz * 1.26]))
-    keep = gtris
-    gs = add(gpos, *weights(len(gpos), [(np.full(len(gpos), J["head"]), np.ones(len(gpos)))]), "hair")
-    groups["hair"].extend([(gs + a, gs + bq, gs + c) for a, bq, c in keep])
-    for sx in (1, -1):
-        epos, etris = ellipsoid(hcen + np.array([sx * 0.027 * s, 0.006 * s, rz * 0.9]), np.array([0.0085, 0.0065, 0.004]) * s, 6, 8)
-        es = add(epos, *weights(len(epos), [(np.full(len(epos), J["head"]), np.ones(len(epos)))]), "eye")
-        groups["eyes"].extend([(es + a, es + bq, es + c) for a, bq, c in etris])
+    # ── head, hair, eyes (generic, not a likeness) ──
+    for name, (hpos, htris, tint, grp) in detail.head([0, y["head_c"], 0.006], 0.074 * s, ry, 0.092 * s, hair_t).items():
+        solid(hpos, htris, "head", name.split("_")[0], grp, tint)
 
     b.positions = np.concatenate(P).astype(np.float32)
     b.weights_j = np.concatenate(WJ)
     b.weights_w = np.concatenate(WW).astype(np.float32)
     b.groups = {k: np.asarray(v, dtype=np.uint32) for k, v in groups.items() if v}
+    b.tint = np.ones((len(b.positions), 3), dtype=np.float32)
+    for st, t in tints.items():
+        b.tint[st:st + len(t)] = t
+    _join(b, s)
     return b
 
 
-def hair_cap(center: np.ndarray, radii: np.ndarray, n_rings: int = 14, n_lon: int = 36):
-    """Open ellipsoidal cap whose lower edge rises smoothly from the nape (back) to the hairline (front)."""
-    th = 2 * np.pi * np.arange(n_lon) / n_lon  # 0 = facing +z
-    w = ((1 + np.cos(th)) / 2) ** 0.7
-    phi_max = 0.8 * np.pi + (0.36 * np.pi - 0.8 * np.pi) * w
-    pos = [center + np.array([0, radii[1], 0])]
-    for i in range(1, n_rings + 1):
-        phi = phi_max * i / n_rings
-        pos.extend(center + radii * np.stack([np.sin(phi) * np.sin(th), np.cos(phi), np.sin(phi) * np.cos(th)], axis=1))
-    tris = [(0, 1 + j, 1 + (j + 1) % n_lon) for j in range(n_lon)]
-    for i in range(n_rings - 1):
-        for j in range(n_lon):
-            a = 1 + i * n_lon + j
-            b = 1 + i * n_lon + (j + 1) % n_lon
-            tris.append((a, a + n_lon, b))
-            tris.append((b, a + n_lon, b + n_lon))
-    return np.asarray(pos), tris
+def _join(b: Body, s: float):
+    """Blend limbs into the torso and shade the creases. Bust, waist and hip rings are never moved (they carry the
+    measurements), and legs only swell inwards of the envelope garments are fitted to."""
+    pos = b.positions.astype(np.float64)
+    nrm = normals(pos, np.concatenate(list(b.groups.values()))).astype(np.float64)
+    y = b.y
+
+    def torso_d(p):
+        ys = np.array([r[0] for r in b.rings])
+        a, bb, cz = (np.interp(p[:, 1], ys, [r[k] for r in b.rings]) for k in (1, 2, 3))
+        dz = p[:, 2] - cz
+        phi = np.arctan2(dz, p[:, 0])
+        f = np.hypot(p[:, 0], dz) - a * bb / np.sqrt((bb * np.cos(phi)) ** 2 + (a * np.sin(phi)) ** 2)
+        out = np.maximum(ys[0] - p[:, 1], 0)
+        return np.where(out > 0, np.hypot(np.maximum(f, 0), out), f)
+
+    def leg_d(p, sx):
+        f = np.hypot(p[:, 0] - sx * b.leg["x"], p[:, 2]) - np.interp(p[:, 1], b.leg["ys"][::-1], b.leg["r"][::-1])
+        over = np.maximum(p[:, 1] - b.leg["ys"][0], 0)
+        return np.where(over > 0, np.hypot(np.maximum(f, 0), over), f)
+
+    def arm_d(p, side):
+        sh, wr = b.joints[f"shoulder_{side}"], b.joints[f"wrist_{side}"]
+        d = wr - sh
+        t = np.clip((p - sh) @ d / (d @ d), 0, 1)
+        r = np.interp(t, [0, 0.25, 1], np.array([0.32, 0.29, 0.17]) * b.m["bustCm"] / 100 / (2 * np.pi))
+        return np.linalg.norm(p - sh - np.outer(t, d), axis=1) - r
+
+    for part in b.parts:
+        sl = slice(part.start, part.end)
+        p, n = pos[sl].copy(), nrm[sl]
+        if part.name == "torso":
+            legs = np.minimum(leg_d(p, 1), leg_d(p, -1))
+            arms = np.minimum(arm_d(p, "L"), arm_d(p, "R"))
+            lo = _smooth((y["hips"] - 0.02 * s - p[:, 1]) / (0.02 * s))
+            hi = _smooth((p[:, 1] - y["bust"] - 0.02 * s) / (0.03 * s)) * _smooth((y["shoulder"] - 0.035 * s - p[:, 1]) / (0.03 * s))
+            moved = detail.soft_union(p, n, legs) - p
+            moved[:, 0] = 0  # the hip's outline stays; only front, back and crotch fill in
+            pos[sl] = p + moved * lo[:, None] * 0.5 + (detail.soft_union(p, n, arms) - p) * hi[:, None]
+            b.tint[sl] *= (1 - (1 - detail.contact_shade(arms)) * (1 - _smooth((p[:, 1] - y["armpit"]) / (0.03 * s))))[:, None]
+        elif part.name.startswith("leg_"):
+            sx = 1 if part.name.endswith("L") else -1
+            other = leg_d(p, -sx)
+            b.tint[sl] *= detail.contact_shade(np.maximum(other, 0))[:, None]
+        elif part.name.startswith("arm_"):
+            d = torso_d(p)
+            under = _smooth((y["shoulder"] - 0.035 * s - p[:, 1]) / (0.03 * s))
+            pos[sl] = p + (detail.soft_union(p, n, d) - p) * under[:, None]
+            b.tint[sl] *= (1 - (1 - detail.contact_shade(d)) * under)[:, None]
+        elif part.name == "head":
+            # Soft shadow under the jaw.
+            jaw = _smooth((y["chin"] + 0.03 * s - p[:, 1]) / (0.03 * s)) * _smooth((0.075 * s - p[:, 2]) / (0.05 * s))
+            b.tint[sl] *= (1 - 0.25 * jaw)[:, None]
+    neck = np.zeros(len(pos), dtype=bool)
+    t = next(q for q in b.parts if q.name == "torso")
+    neck[t.start:t.end] = pos[t.start:t.end, 1] > y["neck"]
+    b.tint[neck] *= 0.84
+    b.positions = pos.astype(np.float32)
 
 
 def ellipsoid(center: np.ndarray, radii: np.ndarray, n_lat: int, n_lon: int):
@@ -520,14 +634,13 @@ def add_body_mesh(g: GltfBuilder, body: Body, skin_id: int) -> dict:
     a_nrm = g.accessor(nrm)
     a_j = g.accessor(body.weights_j, 5121)
     a_w = g.accessor(body.weights_w)
-    mats = {
-        "skin": g.material("skin", skin_material_rgba(body.skin_srgb), roughness=0.62),
-        "suit": g.material("bodysuit", [*srgb_to_linear(np.array(BODYSUIT)).tolist(), 1], roughness=0.8, sheen=(0.25, 0.24, 0.3)),
-        "hair": g.material("hair", [*srgb_to_linear(np.array(HAIR)).tolist(), 1], roughness=0.95, double_sided=True),
-        "eyes": g.material("eyes", [*srgb_to_linear(np.array(EYES)).tolist(), 1], roughness=0.3),
-        "shoes": g.material("shoes", [*srgb_to_linear(np.array(SHOES)).tolist(), 1], roughness=0.55),
-    }
-    prims = [{"attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "JOINTS_0": a_j, "WEIGHTS_0": a_w},
+    a_c = g.accessor(body.tint)
+    mats = {}
+    for k in body.groups:
+        name, _, rough = MATERIALS[k]
+        cloth = k in ("suit", "tee", "trousers")
+        mats[k] = g.material(name, skin_material_rgba(group_colour(body, k)), roughness=rough, sheen=(0.12, 0.12, 0.13) if cloth else None)
+    prims = [{"attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "COLOR_0": a_c, "JOINTS_0": a_j, "WEIGHTS_0": a_w},
               "indices": g.indices(tris), "material": mats[k], "mode": 4} for k, tris in body.groups.items()]
     mesh = g.mesh("body", prims)
     node = g.node(name="body", mesh=mesh, skin=skin_id)

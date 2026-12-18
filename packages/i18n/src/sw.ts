@@ -18,7 +18,7 @@ export const sw: Partial<Messages> = {
   "muse.question": "Ni tukio gani?",
   "muse.type": "Andika unachohitaji…",
   "muse.showLooks": "Onyesha mitindo yangu",
-  "mirror.title": "Wakati wa kioo",
+  "mirror.title": "MyTwin",
   "mirror.consentTitle": "Pacha wa faragha",
   "mirror.ready": "Pacha wako yuko tayari",
   "looks.save": "Hifadhi",

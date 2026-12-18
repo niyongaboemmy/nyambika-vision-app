@@ -69,7 +69,7 @@ export default function AgentsAdmin() {
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={data.killSwitch["agents.kill_switch"] ? "red" : "mint"}><Icon name={data.killSwitch["agents.kill_switch"] ? "pause" : "checkCircle"} className="size-3.5" />{data.killSwitch["agents.kill_switch"] ? "Agent channel paused" : "Agent channel open"}</Chip>
             <Chip tone={data.killSwitch["partners.kill_switch"] ? "red" : "mint"}><Icon name={data.killSwitch["partners.kill_switch"] ? "pause" : "checkCircle"} className="size-3.5" />{data.killSwitch["partners.kill_switch"] ? "Partner API paused" : "Partner API open"}</Chip>
-            <a href="/admin?tab=Flags%20%26%20models" className="st-press inline-flex min-h-11 items-center gap-1 rounded-2xl px-2 text-xs font-bold text-violet-ink hover:bg-paper-2">Kill switches <Icon name="chevron" className="size-3.5" /></a>
+            <a href="/admin?tab=Flags%20%26%20models" className="st-press inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-bold text-violet-ink hover:bg-paper-2">Kill switches <Icon name="chevron" className="size-3.5" /></a>
             <SButton className="ml-auto" onClick={() => setNewClient(true)}><Icon name="plus" className="size-4" /> New client</SButton>
           </div>
 
@@ -205,7 +205,7 @@ function Funnel({ m, tools }: { m: Overview["mandates"]; tools: Overview["tools"
         {steps.map((s) => (
           <li key={s.label} className="space-y-1">
             <div className="flex items-baseline justify-between text-sm"><span className="font-semibold text-cocoa">{s.label}</span><span className="font-display font-black tabular-nums text-cocoa">{s.n}</span></div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={s.label} aria-valuemin={0} aria-valuemax={Math.max(1, m.created)} aria-valuenow={s.n}><div className="h-full rounded-full bg-gradient-to-r from-terra to-violet" style={{ width: `${Math.max(2, (s.n / Math.max(1, m.created)) * 100)}%` }} /></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={s.label} aria-valuemin={0} aria-valuemax={Math.max(1, m.created)} aria-valuenow={s.n}><div className="h-full rounded-full bg-gradient-to-r from-terra to-gold" style={{ width: `${Math.max(2, (s.n / Math.max(1, m.created)) * 100)}%` }} /></div>
           </li>
         ))}
       </ol>
@@ -394,7 +394,7 @@ function KeySheet({ client, open, onClose, onCreated, onError }: { client: Clien
         <Field label="Environment" group>
           <div className="flex gap-2">
             {(["LIVE", "SANDBOX"] as const).map((e) => (
-              <label key={e} className={`st-press flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-2xl text-sm font-bold ${env === e ? "bg-cocoa text-white" : "bg-white text-cocoa"}`}>
+              <label key={e} className={`st-press flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-sm font-bold ${env === e ? "bg-cocoa text-white" : "bg-white text-cocoa"}`}>
                 <input type="radio" name="env" className="sr-only" checked={env === e} onChange={() => setEnv(e)} />
                 {e === "LIVE" ? "Live" : "Sandbox (watermarked)"}
               </label>
@@ -570,7 +570,7 @@ function NewClientSheet({ open, onClose, onDone }: { open: boolean; onClose: () 
         <Field label="Kind" group>
           <div className="flex gap-2">
             {(["AGENT", "PARTNER"] as const).map((k) => (
-              <label key={k} className={`st-press flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-2xl text-sm font-bold ${kind === k ? "bg-cocoa text-white" : "bg-white text-cocoa"}`}>
+              <label key={k} className={`st-press flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-sm font-bold ${kind === k ? "bg-cocoa text-white" : "bg-white text-cocoa"}`}>
                 <input type="radio" name="kind" className="sr-only" checked={kind === k} onChange={() => setKind(k)} />
                 {k === "AGENT" ? "AI shopping agent" : "Try-on partner"}
               </label>

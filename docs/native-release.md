@@ -43,7 +43,7 @@ Bump `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` (both iOS targets) and `versi
 - [ ] Universal link / App Link from WhatsApp opens `/m/<handle>`, `/looks/<id>`, `/confirm/<token>`, `/c/<token>` inside the app (`adb shell pm get-app-links rw.nyambika.app`).
 - [ ] Passkey sign-in works inside WKWebView (needs the `webcredentials` association) and Android WebView.
 - [ ] Camera (twin capture, product photos) and microphone (voice Muse) prompts show the localised strings in RW/EN/FR.
-- [ ] Replace the 390×362 logo with a vector / 1024 px master and re-run `pnpm icons` (the current icons are upscaled).
+- [x] Vector logo master in place (`docs/design/logo/final`); `pnpm icons` renders every icon and splash from it.
 
 ## 3. Privacy declarations, mapped to our consent purposes
 

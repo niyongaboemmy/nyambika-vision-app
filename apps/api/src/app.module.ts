@@ -26,6 +26,11 @@ import { MigrationModule } from "./modules/migration/migration.module";
 import { MetricsModule } from "./modules/metrics/metrics.module";
 import { CircleModule } from "./modules/circle/circle.module";
 import { WardrobeModule } from "./modules/wardrobe/wardrobe.module";
+import { OwnModule } from "./modules/own/own.wiring";
+import { DiaryModule } from "./modules/habits/diary.module";
+import { FamilyModule } from "./modules/habits/family.module";
+import { GiftModule } from "./modules/habits/gift.module";
+import { HabitsModule } from "./modules/habits/habits.module";
 import { TailorModule } from "./modules/tailor/tailor.module";
 import { PilotModule } from "./modules/pilot/pilot.module";
 import { XrModule } from "./modules/xr/xr.module";
@@ -45,6 +50,8 @@ import { VrModule } from "./modules/vr/vr.module";
 import { MlSpikeModule } from "./modules/mlspike/mlspike.module";
 import { PresenceModule } from "./modules/presence/presence.module";
 import { DrapeSpikeModule } from "./modules/drape/drape.module";
+import { TryOnModule } from "./modules/tryon/tryon.module";
+import { ShopModule } from "./modules/shop/shop.module";
 import { CreditsModule } from "./modules/credits/credits.module";
 
 @Controller()
@@ -74,6 +81,8 @@ class HealthController {
     CoopsModule,
     TwinModule,
     LooksModule,
+    TryOnModule,
+    ShopModule,
     IntentModule,
     FlagsModule,
     PaymentsModule,
@@ -85,6 +94,10 @@ class HealthController {
     MetricsModule,
     CircleModule,
     WardrobeModule,
+    OwnModule,
+    HabitsModule,
+    GiftModule,
+    FamilyModule, DiaryModule,
     TailorModule,
     PilotModule,
     XrModule,

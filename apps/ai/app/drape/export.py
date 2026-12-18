@@ -14,7 +14,7 @@ import io
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..avatar_body import BODYSUIT, EYES, HAIR, SHOES, Body, normals
+from ..avatar_body import MATERIALS, Body, group_colour, normals
 from ..gltf import GltfBuilder, srgb_to_linear
 from . import render
 from .solver import DrapeResult
@@ -70,15 +70,9 @@ def _body(g: GltfBuilder, body: Body):
     tris_all = np.concatenate(list(body.groups.values()))
     nrm = normals(pos, tris_all)
     a_pos, a_nrm = g.accessor(pos, minmax=True), g.accessor(nrm)
-    skin = [*srgb_to_linear(np.asarray(body.skin_srgb)).tolist(), 1.0]
-    mats = {
-        "skin": g.material("skin", skin, roughness=0.62),
-        "suit": g.material("bodysuit", [*srgb_to_linear(np.array(BODYSUIT)).tolist(), 1], roughness=0.8),
-        "hair": g.material("hair", [*srgb_to_linear(np.array(HAIR)).tolist(), 1], roughness=0.95, double_sided=True),
-        "eyes": g.material("eyes", [*srgb_to_linear(np.array(EYES)).tolist(), 1], roughness=0.3),
-        "shoes": g.material("shoes", [*srgb_to_linear(np.array(SHOES)).tolist(), 1], roughness=0.55),
-    }
-    prims = [{"attributes": {"POSITION": a_pos, "NORMAL": a_nrm}, "indices": g.indices(t), "material": mats[k], "mode": 4}
+    a_c = g.accessor(body.tint)
+    mats = {k: g.material(MATERIALS[k][0], [*srgb_to_linear(group_colour(body, k)).tolist(), 1.0], roughness=MATERIALS[k][2]) for k in body.groups}
+    prims = [{"attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "COLOR_0": a_c}, "indices": g.indices(t), "material": mats[k], "mode": 4}
              for k, t in body.groups.items()]
     g.root(g.node(name="body", mesh=g.mesh("body", prims)))
     return int(len(tris_all))
@@ -110,6 +104,7 @@ def _inset_body(body: Body, d: float = 0.005) -> Body:
     b = Body(m=body.m, skin_srgb=body.skin_srgb)
     b.positions = body.positions - n * d
     b.groups = body.groups
+    b.tint = body.tint
     return b
 
 

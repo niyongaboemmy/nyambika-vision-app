@@ -54,6 +54,7 @@ export async function seedRegion(prisma: PrismaClient) {
           title: `${sp.title} · Kariokor cut`,
           description: `Cut and sewn in Kariokor, Nairobi, by Nairobi Kikoi Studio. ${sp.fabric}. In stock; ships across East Africa in about 4 days.`,
           category: sp.category,
+          audience: sp.audience,
           priceRwf: convertMinor(amountMinor, "KES", "RWF", DEV_FIXED_RATES), // reporting only
           styles: sp.styles,
           occasions: sp.occasions,

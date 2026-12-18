@@ -190,8 +190,8 @@ function ShareKit({ products, initial }: { products: StudioProduct[]; initial: s
         {card && (
           <div className="grid grid-cols-2 gap-2">
             <SButton onClick={share}><Icon name="share" className="size-4" /> Share</SButton>
-            <a href={card.url} download={`nyambika-${format}-${locale}.png`} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> Download</a>
-            <a href={card.links.wa_status.whatsapp} target="_blank" rel="noreferrer" className="st-press col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 text-sm font-bold text-[#fff] hover:bg-emerald-800"><Icon name="chat" className="size-4" /> WhatsApp</a>
+            <a href={card.url} download={`nyambika-${format}-${locale}.png`} className="st-press inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-cocoa"><Icon name="download" className="size-4" /> Download</a>
+            <a href={card.links.wa_status.whatsapp} target="_blank" rel="noreferrer" className="st-press col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-bold text-[#fff] hover:bg-emerald-800"><Icon name="chat" className="size-4" /> WhatsApp</a>
           </div>
         )}
         {card && (

@@ -93,7 +93,7 @@ const S = [
   look && ["looks", "fresh", `/looks/${look.sessionId}`],
   variant && ["look-try", "fresh", `/looks/try?variant=${variant}`],
   ["maker-space", "anon", "/m/umurage-wear"],
-  ["maker-showroom", "anon", "/m/umurage-wear/showroom"],
+  ["maker-showroom", "anon", "/m/umurage-wear/showroom/vr"],
   show && ["maker-show", "anon", `/m/umurage-wear/shows/${show.id}`],
   ["makers", "shopper", "/makers"],
   productId && ["passport", "anon", `/p/${productId}`],

@@ -91,7 +91,7 @@ export function EmptyBag() {
   const { t } = useSession();
   return (
     <div className="pt-6">
-      <EmptyState icon="bag" title={t("bag.empty")} action={<Link href="/" className="grad-cta press inline-flex min-h-12 items-center justify-center rounded-2xl px-5 gap-2 font-semibold text-white"><Icon name="sparkle" className="size-5" /> {t("bag.keepLooking")}</Link>}>
+      <EmptyState icon="bag" title={t("bag.empty")} action={<Link href="/shop" className="grad-cta press inline-flex min-h-12 items-center justify-center rounded-full px-5 gap-2 font-semibold text-white"><Icon name="sparkle" className="size-5" /> {t("bag.keepLooking")}</Link>}>
         {t("bag.emptyBody")}
       </EmptyState>
     </div>
