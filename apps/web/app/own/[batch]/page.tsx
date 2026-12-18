@@ -9,13 +9,13 @@ import { StartFamily } from "@/components/start-family";
 import { Making, TwinStage } from "@/components/twin-stage";
 import { ErrorNote, Screen, TopBar } from "@/components/ui";
 import { rwf } from "@/lib/api";
-import { making, useOwnBatch, type OwnPiece, type Tailor } from "@/lib/own";
+import { making, useOwnBatch, type OwnPiece } from "@/lib/own";
 import { useSession } from "@/lib/session";
 
 const LightTest = dynamic(() => import("@/components/light-test").then((m) => m.LightTest), { ssr: false });
 const SeeItMove = dynamic(() => import("@/components/see-it-move").then((m) => m.SeeItMove), { ssr: false });
 
-const AskTailorSheet = dynamic(() => import("@/components/ask-tailor").then((m) => m.AskTailorSheet), { ssr: false });
+const SewSheet = dynamic(() => import("@/components/sew-sheet").then((m) => m.SewSheet), { ssr: false });
 
 /** About how long one garment takes on the try-on machine (seconds); a set is two. */
 const USUAL = 110;
@@ -31,7 +31,11 @@ export default function OwnBatchPage() {
   const { t } = useSession();
   const { data, error, reload, render } = useOwnBatch(batch);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [asking, setAsking] = useState<Tailor | null>(null);
+  // Have it sewn: open on arrival from /sew (?sew=1), or from the button; a tailor from the list comes chosen.
+  const [sewing, setSewing] = useState<{ pageId: string | null } | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("sew") === "1") setSewing({ pageId: null });
+  }, []);
   const [failed, setFailed] = useState<unknown>(null);
 
   // Open on a look that is ready, else the one being made, else the first that can be worn.
@@ -90,6 +94,16 @@ export default function OwnBatchPage() {
               )}
             </div>
             <p className="mt-2 text-center text-xs text-mut">{t(fabric ? "own.fabricNote" : "own.privacy")}</p>
+            {piece.suits && (
+              <button type="button" onClick={() => setSewing({ pageId: null })} className="press mx-auto mt-4 flex min-h-[52px] w-full max-w-md items-center gap-3 rounded-[20px] bg-fill p-2 pr-4 text-left">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-accent"><Icon name="needle" className="size-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t("sew.title")}</span>
+                  <span className="block truncate text-[13px] text-mut">{t("sew.row")}</span>
+                </span>
+                <Icon name="chevron" className="size-5 shrink-0 text-mut" />
+              </button>
+            )}
             {failed != null && <div className="mx-auto mt-3 max-w-md"><ErrorNote error={failed} /></div>}
 
             {pieces.length > 1 && (
@@ -137,7 +151,7 @@ export default function OwnBatchPage() {
                 <ul className="mt-3 grid gap-2.5">
                   {data.tailors.map((tl) => (
                     <li key={tl.serviceId}>
-                      <button type="button" onClick={() => setAsking(tl)} className="press btn-soft flex w-full items-center gap-3 rounded-[20px] p-3 text-left">
+                      <button type="button" onClick={() => setSewing({ pageId: tl.pageId })} className="press btn-soft flex w-full items-center gap-3 rounded-[20px] p-3 text-left">
                         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fill text-accent"><Icon name="needle" className="size-5" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{tl.name}</span>
@@ -153,13 +167,7 @@ export default function OwnBatchPage() {
           </div>
         </div>
       )}
-      {asking && piece && (
-        <AskTailorSheet
-          open
-          onClose={() => setAsking(null)}
-          request={{ pageId: asking.pageId, makerName: asking.name, serviceId: asking.serviceId, title: fabric ? `${piece.title} in your fabric` : `${piece.title} like your photo`, estimateRwf: asking.fromRwf, image: piece.image ?? piece.cutout, renderId: piece.image ? piece.id : null, ownPieceId: piece.id, spec: null }}
-        />
-      )}
+      {sewing && piece && <SewSheet key={`${piece.id}-${sewing.pageId}`} pieceId={piece.id} pageId={sewing.pageId} making={making(piece)} onClose={() => setSewing(null)} />}
     </Screen>
   );
 }

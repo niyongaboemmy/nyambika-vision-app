@@ -87,14 +87,35 @@ def shape_profile(cut: Image.Image) -> dict:
             "max_w": float(w.max()), "sleeve_end": float(wide[-1] / h) if len(wide) else 0.0}
 
 
+def has_bodice(cut: Image.Image) -> bool:
+    """A dress laid flat has straps or shoulders at the top and narrows to a waist below them; a skirt is narrowest at
+    its waistband, right at the top, and only widens from there."""
+    a = np.asarray(cut.convert("RGBA"))[..., 3] > 127
+    rows = np.flatnonzero(a.any(axis=1))
+    if len(rows) < 20:
+        return False
+    y0, h = rows[0], rows[-1] - rows[0] + 1
+
+    def at(f: float) -> tuple[int, int]:
+        row = a[y0 + int(f * h)]
+        xs = np.flatnonzero(row)
+        return (int(row.sum()), 1 + int((np.diff(xs) > 3).sum()) if len(xs) else 0)
+
+    straps = sum(1 for f in np.arange(0.04, 0.16, 0.02) if at(f)[1] >= 2) >= 2
+    top = max(at(f)[0] for f in np.arange(0.06, 0.2, 0.02))
+    waist = min(at(f)[0] for f in np.arange(0.2, 0.46, 0.02))
+    return straps or waist < 0.93 * top
+
+
 def guess_category(cut: Image.Image) -> str:
     """Garment class from the silhouette alone: flare, sleeves and length."""
     p = shape_profile(cut)
     flare = p["bot_w"] / max(1.0, p["mid_w"])
     sleeves = p["top_w"] / max(1.0, p["mid_w"])
-    # Skirt: narrowest at the waistband and widening all the way down, no sleeves, not long.
+    # Skirt: narrowest at the waistband and widening all the way down, no sleeves, not long. The same flare under
+    # straps or a bodice is a dress laid flat.
     if p["aspect"] < 1.6 and sleeves < 0.92 and p["bot_w"] >= 1.3 * p["top_w"]:
-        return "skirt"
+        return "dress" if has_bodice(cut) else "skirt"
     if flare >= 1.35 or p["aspect"] >= 1.8:
         return "dress"
     return "top"

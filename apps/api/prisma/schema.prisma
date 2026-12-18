@@ -1069,17 +1069,17 @@ model WebAuthnChallenge {
 
 /// Optional classic bag (FR-ORD-07 as a direct-to-maker split, CON-08): one line per variant + size.
 model BagItem {
-  id        String   @id @default(cuid())
-  userId    String
-  productId String
-  variantId String
-  size      String
-  qty       Int      @default(1)
-  lookId    String?
+  id           String   @id @default(cuid())
+  userId       String
+  productId    String
+  variantId    String
+  size         String
+  qty          Int      @default(1)
+  lookId       String?
   /// Gift that fits: bought for the owner of this gift access, at the size their twin wears.
   giftAccessId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@unique([userId, variantId, size])
   @@index([userId])
@@ -2015,7 +2015,6 @@ model OwnPiece {
   @@index([batchId])
 }
 
-
 // ==== Wave 3: habits and groups ====
 
 /// A shopper's daily habits: the morning mirror and having the shop shown on their twin.
@@ -2034,20 +2033,20 @@ model Habit {
 
 /// Morning mirror: one outfit from what the shopper owns, for one day, on their twin. rank 0 is the morning's pick.
 model MorningLook {
-  id         String            @id @default(cuid())
+  id         String           @id @default(cuid())
   userId     String
   day        String
   rank       Int
   /// [{ kind: "VARIANT" | "OWN", id, category, title, colourHex }]
   items      Json
   weather    Json?
-  reason     String            @default("")
-  status     GenerationStatus  @default(QUEUED)
-  twinKey    String            @default("")
+  reason     String           @default("")
+  status     GenerationStatus @default(QUEUED)
+  twinKey    String           @default("")
   outputPath String?
   guard      Json?
   notifiedAt DateTime?
-  createdAt  DateTime          @default(now())
+  createdAt  DateTime         @default(now())
 
   @@unique([userId, day, rank])
   @@index([userId, day])
@@ -2100,19 +2099,19 @@ model FamilyGroup {
 }
 
 model FamilyMember {
-  id          String      @id @default(cuid())
-  groupId     String
-  group       FamilyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId      String
-  name        String      @default("")
+  id         String      @id @default(cuid())
+  groupId    String
+  group      FamilyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId     String
+  name       String      @default("")
   /// The fabric's styles for this member (own pieces, batch) and the one they chose.
-  batchId     String?
-  pieceId     String?
+  batchId    String?
+  pieceId    String?
   /// Members choose to show their look to the group, and to give the tailor their measurements.
-  showLook    Boolean     @default(true)
-  shareSizes  Boolean     @default(false)
-  size        String?
-  joinedAt    DateTime    @default(now())
+  showLook   Boolean     @default(true)
+  shareSizes Boolean     @default(false)
+  size       String?
+  joinedAt   DateTime    @default(now())
 
   @@unique([groupId, userId])
   @@index([userId])
@@ -2139,4 +2138,27 @@ model WearEntry {
 
   @@unique([userId, source, sourceId, wornOn])
   @@index([userId, wornOn])
+}
+
+/// Have it sewn: a garment the person brought, sent to a tailor (on Nyambika or not) as a private link with the
+/// measurements to sew it, read from their twin and from the try-on. A request only: no order, no payment.
+model SewRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  ownPieceId   String
+  token        String    @unique
+  /// Who it is for, as the sender wrote it; or the Nyambika tailor's page.
+  toName       String?
+  pageId       String?
+  /// { size, rows: [{ key, label, cm, how }] }, as sent (the sender may have corrected a number).
+  spec         Json
+  note         String?
+  sharePreview Boolean   @default(false)
+  sharePhone   Boolean   @default(true)
+  openedAt     DateTime?
+  revokedAt    DateTime?
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
