@@ -131,6 +131,21 @@ def fabric_drape(body: FabricIn):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+class ExtentIn(BaseModel):
+    tryon_b64: str
+    base_b64: str
+    garment_b64: str | None = None
+
+
+@app.post("/v1/garment/extent")
+def garment_extent(body: ExtentIn):
+    """Top, hem and sleeve ends of the garment in a try-on, as fractions of the person's height; null if unclear."""
+    from .extent import extent
+
+    garment = _image(body.garment_b64) if body.garment_b64 else None
+    return {"extent": extent(_image(body.tryon_b64), _image(body.base_b64), garment)}
+
+
 @app.post("/v1/person/landmarks")
 def person_landmarks(body: ImageIn):
     """Neck, chest, waist and hips of the person in a picture, as fractions of it; null when no one is found."""

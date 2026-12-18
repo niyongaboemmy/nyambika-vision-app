@@ -337,6 +337,23 @@ These are the last two features from the list. Both were tested in a phone-sized
 - **The diary records what was tapped.** A diary started today has no "last time" yet: hints appear after the first marked event of each kind.
 - **The suggestion is one piece**, not a whole outfit.
 
+## Have it sewn: built (18 December 2026)
+
+Someone has a garment they want made: a photo of it on its own, or worn by someone. They see it on themselves, the measurements to sew it are worked out, and it goes to a tailor as a private link. A tailor on Nyambika is told on WhatsApp; any other tailor gets the link from them. It is a request only: no order and no payment, which come later.
+
+| Where people find it | What happens | Browser test |
+|---|---|---|
+| MyTwin: "Have it sewn" under "Bring your own"; `/sew`; and on every snapped garment's page | One photo. The garment is cut out and put on their twin. The sheet lists the measurements: bust, waist, hips and shoulders from their measurements (or their twin's size, ±3 cm) with room for that kind of garment; sleeve and length read from the try-on picture. Every number can be corrected. They choose any tailor (a name, then WhatsApp or a link) or one on Nyambika, and whether the tailor sees the picture of them wearing it and their phone number | Pass, on the account of a fictional AI adult: a garment-only photo of a lace dress was put on her in 114 s. "Sleeveless" and 75 cm shoulder to hem were read from the try-on, matching the picture. The tailor opened the link signed out on a 360 px phone and saw the garment, the look, size S, the corrected bust (90 cm), the note and WhatsApp/call buttons. The sender saw "Opened". A Nyambika tailor was told on WhatsApp. After it was taken back, the link stopped working |
+
+**How the lengths are read:** the try-on keeps the person and their pose, so the garment is what changed from the twin's own picture. The garment's own colours are counted too, and skin is left out. The hem is where that stops across the body. A sleeve runs down from the shoulder without a break. The positions are turned into centimetres with the person's height.
+
+**Also fixed on the way:** a dress photographed flat, with straps and a full skirt, used to be read as a skirt. Across the catalogue, 94 of 102 dresses now read as dresses (89 before), and all 50 skirts still read as skirts.
+
+**Known limits:**
+- **Lengths are read, not measured.** They are good to a few centimetres when the try-on is clear. The tailor page asks the tailor to check before cutting.
+- **Body numbers** come from the person's saved measurements. If they have none, the numbers come from their twin's size, so they are ±3 cm.
+- **One garment per request.** A top and skirt in one photo are sent one at a time.
+
 ## Priorities
 
 Scores are 1–5:
