@@ -214,7 +214,7 @@ export class OwnService implements OnModuleInit {
   }
 
   /** Snap anything (and WhatsApp): the clothes in a photo become pieces; the whole outfit is one more. */
-  async snap(userId: string, photo: Buffer, source: "SNAP" | "WHATSAPP" = "SNAP") {
+  async snap(userId: string, photo: Buffer, source: "SNAP" | "WHATSAPP" = "SNAP", look = true) {
     await this.pilot.assertShopper(userId);
     const r = await this.ai.post<{ person: boolean; pieces: AiPiece[] }>("/v1/garment/extract", { image_b64: photo.toString("base64") });
     if (!r.pieces.length) throw new BadRequestException("No clothes found in this photo. Try one where the outfit fills more of the picture.");
@@ -234,7 +234,7 @@ export class OwnService implements OnModuleInit {
         data: { userId, source, title: NAME.set, category: "set", colourHex: top.colourHex, cutoutPath: top.cutoutPath, under: [{ category: "skirt", cutoutPath: skirt.cutoutPath }], batchId, print: top.print },
       }));
     }
-    await this.start(userId, made);
+    if (look) await this.start(userId, made); // the try-on studio asks who wears it first
     return this.batch(userId, batchId);
   }
 

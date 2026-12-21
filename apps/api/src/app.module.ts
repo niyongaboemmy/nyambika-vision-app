@@ -29,6 +29,7 @@ import { WardrobeModule } from "./modules/wardrobe/wardrobe.module";
 import { OwnModule } from "./modules/own/own.wiring";
 import { DiaryModule } from "./modules/habits/diary.module";
 import { SewModule } from "./modules/sew/sew.module";
+import { FittingModule } from "./modules/fitting/fitting.module";
 import { FamilyModule } from "./modules/habits/family.module";
 import { GiftModule } from "./modules/habits/gift.module";
 import { HabitsModule } from "./modules/habits/habits.module";
@@ -98,7 +99,7 @@ class HealthController {
     OwnModule,
     HabitsModule,
     GiftModule,
-    FamilyModule, DiaryModule, SewModule,
+    FamilyModule, DiaryModule, SewModule, FittingModule,
     TailorModule,
     PilotModule,
     XrModule,

@@ -87,6 +87,16 @@ export class TwinService {
     return this.ai.post<TwinCheck>("/v1/twin/check", { image_b64: image.toString("base64") });
   }
 
+  /**
+   * A person photo made ready to try clothes on, as a twin's is: cut out, stood in the studio and checked. Nothing is
+   * stored (the try-on studio keeps it only when asked).
+   */
+  async prepare(photo: Buffer) {
+    const cut = await withOutline(photo, await this.outline(photo));
+    const image = (cut.mime ? await inStudio(cut.image) : null) ?? cut.image;
+    return { image, check: await this.check(image) };
+  }
+
   async create(userId: string, photo: Buffer, type: string, locale: string, outline?: Buffer, virtual = false) {
     const cut = await withOutline(photo, virtual ? outline : ((await this.outline(photo)) ?? outline));
     const studio = cut.mime ? await inStudio(cut.image) : null;

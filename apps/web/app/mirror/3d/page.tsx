@@ -404,6 +404,14 @@ function Fitting({ photo, wanted, keep }: { photo: string; wanted: string | null
           <section aria-labelledby="bring">
             <h2 id="bring" className="mb-3 font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[26px]">{t("bring.title")}</h2>
             <BringRow />
+            <Link href="/tryon" className="press btn-soft mt-2.5 flex items-center gap-3 rounded-[20px] p-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-fill text-accent"><Icon name="sparkle" className="size-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold leading-tight">{t("tryon.title")}</span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-muted">{t("tryon.entry")}</span>
+              </span>
+              <Icon name="chevron" className="size-5 shrink-0 text-mut" />
+            </Link>
             <Link href="/sew" className="press btn-soft mt-2.5 flex items-center gap-3 rounded-[20px] p-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-fill text-accent"><Icon name="needle" className="size-5" /></span>
               <span className="min-w-0 flex-1">
