@@ -354,6 +354,31 @@ Someone has a garment they want made: a photo of it on its own, or worn by someo
 - **Body numbers** come from the person's saved measurements. If they have none, the numbers come from their twin's size, so they are ±3 cm.
 - **One garment per request.** A top and skirt in one photo are sent one at a time.
 
+## Try-on studio: built (21 December 2026)
+
+Try-on as a service of its own, not a step on the way to buying. Someone picks who wears it (MyTwin, or a photo of a person) and what to try (a garment photo, a piece of their closet, or a piece from the shop), and gets the look. Nothing has to be for sale.
+
+| Where people find it | What happens | Browser test |
+|---|---|---|
+| MyTwin: "Try-on" under "Bring your own"; `/tryon` | **Phone:** one step at a time: who, what, the look. **Large screen:** one workspace with who and what on the left, the look on the right and "My try-ons" below. The look has Before, Light, Save, Share (a private link), Download (with the logo), "Have it sewn" for a brought garment on MyTwin, and Buy for a shop piece. "My try-ons" lists everything made here, filtered by MyTwin or photo | Pass, on the account of a fictional AI adult. A garment-only photo of a lace dress was put on a photo of another fictional AI adult in about 2 minutes. A shop tee was put on MyTwin. Before, Light, Save, Download and the shared link (opened signed out on a 360 px phone, then taken back) all worked |
+
+**What it reuses:** garments are read by "Snap anything"; a person photo is cut out, stood in the studio and checked exactly as a twin's is; pictures are made on the same queue, by the same try-on and quality guard, under the same daily cap; downloads and shared links carry the same logo strip.
+
+**What is new:** try-on on a photo of a person. Until now every look was made on the twin.
+
+**Rules:**
+- **Consent.** A person photo is used only after "It's me, or I have their OK" is ticked.
+- **Photos are not kept by default.** The photo is encrypted like a twin and removed as soon as its try-on is done. "Keep for next time" keeps one photo, privately, until it is removed.
+- **Gender.** On MyTwin a garment must suit what the person wears, as everywhere else. A photo may be of anyone, so nothing is assumed there.
+- **Makers' choices hold.** A shop piece with try-on turned off is not offered; one kept private cannot be shared.
+- **No repeats.** The same garment on the same person is handed back, not made again.
+- **Deletion.** Studio try-ons and person photos go with "delete my looks" and "delete my account"; those made on the twin also go with the twin.
+
+**Known limits:**
+- **Before** is not available later for a photo that was not kept, because the photo is gone.
+- **Have it sewn** is offered only for looks on MyTwin, since measurements come from the person's own profile.
+- **Shop looks made on a garment's page** stay in Looks; "My try-ons" lists what was made in the studio.
+
 ## Priorities
 
 Scores are 1–5:

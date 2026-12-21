@@ -18,6 +18,7 @@ import { CheckoutModule, CheckoutService } from "../checkout/checkout.module";
 import { PasskeysModule, PasskeysService } from "../passkeys/passkeys.module";
 import { Twin3dModule } from "../twin3d/twin3d.module";
 import { Twin3dService } from "../twin3d/twin3d.service";
+import { FittingModule, FittingService } from "../fitting/fitting.module";
 import { VrModule } from "../vr/vr.module";
 import { VrService } from "../vr/vr.service";
 
@@ -38,6 +39,7 @@ export class PrivacyController {
     private push: PushService,
     private twin3d: Twin3dService,
     private vr: VrService,
+    private fittings: FittingService,
   ) {}
 
   @Get()
@@ -89,7 +91,8 @@ export class PrivacyController {
     const [bagAndAddresses, passkeys, notifications] = await Promise.all([this.checkout.exportFor(user.id), this.passkeys.exportFor(user.id), this.push.exportFor(user.id)]);
     const twin3d = await this.twin3d.exportFor(user.id);
     const fashionShowRsvps = await this.vr.exportFor(user.id);
-    res.send(JSON.stringify({ exportedAt: new Date(), note: "Twin and look images are available on request; they are encrypted at rest. Voice recordings are never stored.", user: u, circlePolls, wardrobe, measurements, customOrders, ...bagAndAddresses, passkeys, twin3d, ...notifications, fashionShowRsvps }, null, 2));
+    const studioTryOns = await this.fittings.exportFor(user.id);
+    res.send(JSON.stringify({ exportedAt: new Date(), note: "Twin and look images are available on request; they are encrypted at rest. Voice recordings are never stored.", user: u, circlePolls, wardrobe, measurements, customOrders, ...bagAndAddresses, passkeys, twin3d, ...notifications, fashionShowRsvps, studioTryOns }, null, 2));
   }
 
   /** Deletion cascade with a recorded job and per-step status. */
@@ -115,6 +118,8 @@ export class PrivacyController {
     const polls = await this.circle.deleteFor(user.id);
     const outfits = await this.wardrobe.deleteFor(user.id);
     steps.push({ step: "Circle polls and wardrobe outfits deleted", done: true, detail: `${polls} polls (shared copies and votes), ${outfits} outfit images` });
+    const studio = await this.fittings.deleteFor(user.id, scope !== "TWIN");
+    steps.push({ step: scope === "TWIN" ? "Studio try-ons on the twin deleted" : "Studio try-ons and person photos deleted", done: true, detail: `${studio} images` });
     if (scope === "LOOKS" || scope === "ACCOUNT") {
       const gens = await this.prisma.generation.findMany({ where: { userId: user.id } });
       for (const g of gens) if (g.outputPath) await this.storage.remove(g.outputPath);
@@ -147,5 +152,5 @@ export class PrivacyController {
   }
 }
 
-@Module({ imports: [TwinModule, CircleModule, WardrobeModule, TailorModule, CheckoutModule, PasskeysModule, Twin3dModule, VrModule], controllers: [PrivacyController] })
+@Module({ imports: [TwinModule, FittingModule, CircleModule, WardrobeModule, TailorModule, CheckoutModule, PasskeysModule, Twin3dModule, VrModule], controllers: [PrivacyController] })
 export class PrivacyModule {}

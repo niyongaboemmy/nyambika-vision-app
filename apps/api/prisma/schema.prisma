@@ -99,6 +99,8 @@ enum Fit {
 
 model User {
   ownPieces   OwnPiece[]
+  fittings    Fitting[]
+  fittingPeople FittingPerson[]
   lookShares  LookShare[]
   tryOnPasses TryOnPass[]
   id          String           @id @default(cuid())
@@ -2161,4 +2163,59 @@ model SewRequest {
   createdAt    DateTime  @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ==== Try-on studio: any garment on MyTwin or on a photo of a person ====
+
+/// A person photo brought to the try-on studio. Encrypted like a twin. Kept only when asked; otherwise it goes when
+/// its try-on is finished.
+model FittingPerson {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encPath   String
+  iv        String
+  authTag   String
+  kept      Boolean   @default(false)
+  /// "It's me, or I have their OK", ticked at upload
+  consentAt DateTime
+  createdAt DateTime  @default(now())
+  fittings  Fitting[]
+
+  @@index([userId, createdAt])
+}
+
+/// One try-on made in the studio: a garment (uploaded, from the closet or from the shop) on the twin or on a photo.
+model Fitting {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// TWIN | PHOTO
+  who         String
+  personId    String?
+  person      FittingPerson?    @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// The twin (id:vN, or persona-N:vN) or photo (photo:id) it was made on: the same garment on the same one is reused
+  personKey   String
+  /// UPLOAD | CLOSET | SHOP
+  source      String
+  ownPieceId  String?
+  variantId   String?
+  productId   String?
+  title       String
+  category    String
+  colourHex   String
+  status      GenerationStatus  @default(QUEUED)
+  outputPath  String?
+  /// The person before the garment, kept with the look for "Before" (private, removed with it)
+  beforePath  String?
+  guard       Json?
+  c2pa        Json?
+  latencyMs   Int?
+  savedAt     DateTime?
+  shareToken  String?           @unique
+  createdAt   DateTime          @default(now())
+  deliveredAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([userId, personKey])
 }
